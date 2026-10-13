@@ -1,11 +1,56 @@
 @php
     $user = auth()->user();
-    $isAdmin = $user->isAdmin();
+
     $roleLabel = [
         'SUPER_ADMIN' => 'Super Admin',
         'ADMIN_UNIT' => 'Admin Unit',
         'GURU' => 'Guru / Dosen',
     ][$user->role] ?? 'Pengguna';
+
+    // Format item: [label, ikon, nama rute atau null kalau halamannya belum ada]
+    $menus = match ($user->role) {
+        'SUPER_ADMIN' => [
+            [null, [
+                ['Dashboard', 'home', 'dashboard'],
+                ['Unit Pendidikan', 'building-office-2', null],
+                ['Akun Admin Unit', 'key', null],
+            ]],
+            ['Pengawasan', [
+                ['Audit Absensi', 'shield-check', null],
+                ['Laporan', 'chart-bar', null],
+            ]],
+        ],
+        'ADMIN_UNIT' => [
+            [null, [
+                ['Dashboard', 'home', 'dashboard'],
+                ['Jadwal', 'calendar-days', null],
+                ['Absensi', 'clipboard-document-check', null],
+                ['Riwayat Jurnal', 'document-text', null],
+                ['Laporan', 'chart-bar', null],
+            ]],
+            ['Data Akademik', [
+                ['Tahun Ajaran', 'calendar', null],
+                ['Guru & Akun', 'user', null],
+                ['Siswa', 'users', null],
+                ['Kelas', 'user-group', null],
+                ['Mata Pelajaran', 'book-open', null],
+                ['Ruang', 'map-pin', null],
+                ['Penugasan Mengajar', 'link', null],
+            ]],
+        ],
+        default => [
+            [null, [
+                ['Dashboard', 'home', 'dashboard'],
+                ['Jadwal Saya', 'calendar-days', null],
+                ['Absensi', 'clipboard-document-check', null],
+                ['Jurnal', 'document-text', null],
+            ]],
+            ['Rekap', [
+                ['Rekap Kehadiran', 'chart-bar', null],
+                ['Jam Mengajar', 'clock', null],
+            ]],
+        ],
+    };
 @endphp
 
 <aside :class="open ? 'translate-x-0' : '-translate-x-full'"
@@ -22,19 +67,17 @@
     </div>
 
     <nav class="flex-1 space-y-1 overflow-y-auto px-3 py-2">
-        <x-sidebar-link :href="route('dashboard')" icon="home" :active="request()->routeIs('dashboard')">Dashboard</x-sidebar-link>
-        <x-sidebar-link icon="calendar-days">Jadwal Mengajar</x-sidebar-link>
-        <x-sidebar-link icon="clipboard-document-check">Absensi</x-sidebar-link>
-        <x-sidebar-link icon="document-text">Materi &amp; Jurnal</x-sidebar-link>
-        <x-sidebar-link icon="chart-bar">Rekap</x-sidebar-link>
+        @foreach ($menus as [$title, $items])
+            @if ($title)
+                <p class="px-3 pb-1 pt-5 text-xs font-semibold uppercase tracking-wider text-slate-400">{{ $title }}</p>
+            @endif
 
-        @if ($isAdmin)
-            <p class="px-3 pb-1 pt-5 text-xs font-semibold uppercase tracking-wider text-slate-400">Data Akademik</p>
-            <x-sidebar-link icon="user-group">Kelas</x-sidebar-link>
-            <x-sidebar-link icon="book-open">Mata Pelajaran</x-sidebar-link>
-            <x-sidebar-link icon="users">Siswa</x-sidebar-link>
-            <x-sidebar-link icon="user">Guru</x-sidebar-link>
-        @endif
+            @foreach ($items as [$label, $icon, $routeName])
+                <x-sidebar-link :href="$routeName ? route($routeName) : '#'"
+                                :icon="$icon"
+                                :active="(bool) ($routeName && request()->routeIs($routeName . '*'))">{{ $label }}</x-sidebar-link>
+            @endforeach
+        @endforeach
 
         <p class="px-3 pb-1 pt-5 text-xs font-semibold uppercase tracking-wider text-slate-400">Pengaturan</p>
         <x-sidebar-link :href="route('profile.edit')" icon="cog-6-tooth" :active="request()->routeIs('profile.*')">Profil</x-sidebar-link>

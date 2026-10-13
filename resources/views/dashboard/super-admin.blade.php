@@ -4,10 +4,10 @@
     @php
         // DATA CONTOH. Diganti query database setelah data master ada (langkah 3).
         $units = [
-            ['nama' => 'SD A', 'guru' => 14, 'siswa' => 210, 'kelas' => 12, 'sudah' => 10, 'belum' => 2],
-            ['nama' => 'SMP A', 'guru' => 18, 'siswa' => 260, 'kelas' => 9, 'sudah' => 7, 'belum' => 2],
-            ['nama' => 'SMK A', 'guru' => 45, 'siswa' => 540, 'kelas' => 30, 'sudah' => 25, 'belum' => 5],
-            ['nama' => 'Universitas A', 'guru' => 60, 'siswa' => 900, 'kelas' => 40, 'sudah' => 30, 'belum' => 10],
+            ['nama' => 'SD', 'guru' => 14, 'siswa' => 210, 'kelas' => 12, 'sudah' => 10, 'belum' => 2],
+            ['nama' => 'SMP', 'guru' => 18, 'siswa' => 260, 'kelas' => 9, 'sudah' => 7, 'belum' => 2],
+            ['nama' => 'SMK', 'guru' => 45, 'siswa' => 540, 'kelas' => 30, 'sudah' => 25, 'belum' => 5],
+            ['nama' => 'Universitas', 'guru' => 60, 'siswa' => 900, 'kelas' => 40, 'sudah' => 30, 'belum' => 10],
         ];
         $units = collect($units);
     @endphp

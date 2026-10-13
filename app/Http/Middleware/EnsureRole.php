@@ -8,12 +8,12 @@ use Symfony\Component\HttpFoundation\Response;
 
 class EnsureRole
 {
-public function handle(Request $request, Closure $next, string ...$roles): Response
-{
-    if (! $request->user() || ! in_array($request->user()->role, $roles)) {
-        abort(403);
-    }
+    public function handle(Request $request, Closure $next, string ...$roles): Response
+    {
+        if (! $request->user() || ! in_array($request->user()->role, $roles, true)) {
+            abort(403);
+        }
 
-    return $next($request);
-}
+        return $next($request);
+    }
 }
