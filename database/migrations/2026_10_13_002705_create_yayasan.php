@@ -14,7 +14,7 @@ return new class extends Migration
         Schema::create('yayasan', function (Blueprint $table) {
             $table->id();
             $table->string('nama', 255);
-            $table->string('alamat', 255);
+            $table->text('alamat')->nullable();
             $table->timestamps();
         });
     }
