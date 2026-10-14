@@ -7,12 +7,12 @@
         'GURU' => 'Guru / Dosen',
     ][$user->role] ?? 'Pengguna';
 
-    // Format item: [label, ikon, nama rute atau null kalau halamannya belum ada]
+    // Format item: [label, ikon, nama rute atau null, pola menu aktif (opsional)]
     $menus = match ($user->role) {
         'SUPER_ADMIN' => [
             [null, [
                 ['Dashboard', 'home', 'dashboard'],
-                ['Unit Pendidikan', 'building-office-2', null],
+                ['Unit Pendidikan', 'building-office-2', 'unit-pendidikan.index', 'unit-pendidikan.*'],
                 ['Akun Admin Unit', 'key', null],
             ]],
             ['Pengawasan', [
@@ -72,10 +72,15 @@
                 <p class="px-3 pb-1 pt-5 text-xs font-semibold uppercase tracking-wider text-slate-400">{{ $title }}</p>
             @endif
 
-            @foreach ($items as [$label, $icon, $routeName])
+            @foreach ($items as $item)
+                @php
+                    [$label, $icon] = $item;
+                    $routeName = $item[2] ?? null;
+                    $pattern = $item[3] ?? $routeName;
+                @endphp
                 <x-sidebar-link :href="$routeName ? route($routeName) : '#'"
                                 :icon="$icon"
-                                :active="(bool) ($routeName && request()->routeIs($routeName . '*'))">{{ $label }}</x-sidebar-link>
+                                :active="(bool) ($pattern && request()->routeIs($pattern))">{{ $label }}</x-sidebar-link>
             @endforeach
         @endforeach
 

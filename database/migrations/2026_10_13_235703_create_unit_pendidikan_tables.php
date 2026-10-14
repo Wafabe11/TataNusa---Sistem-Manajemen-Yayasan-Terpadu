@@ -11,13 +11,6 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('unit_pendidikan_tables', function (Blueprint $table) {
-            $table->id();
-            $table->string('nama');
-            $table->text('alamat')->nullable();
-            $table->timestamps();
-        });
-
         Schema::create('unit_pendidikan', function (Blueprint $table) {
             $table->id();
             $table->foreignId('yayasan_id')->constrained('yayasan');

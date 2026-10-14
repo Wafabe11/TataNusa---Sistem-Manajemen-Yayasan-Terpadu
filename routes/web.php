@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\PasswordChangeController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\UnitPendidikanController;
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\EnsurePasswordChanged;
 use App\Http\Middleware\EnsureRole;
@@ -29,7 +30,16 @@ Route::middleware(['auth', EnsureAccountIsActive::class])->group(function () {
         })->name('dashboard');
 
         Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
-        Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password');        
+        Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password');
+
+        // Khusus Super Admin
+        Route::middleware(EnsureRole::class . ':SUPER_ADMIN')->group(function () {
+            Route::resource('unit-pendidikan', UnitPendidikanController::class)
+                ->parameters(['unit-pendidikan' => 'unit'])
+                ->except(['show', 'destroy']);
+            Route::patch('unit-pendidikan/{unit}/status', [UnitPendidikanController::class, 'toggle'])
+                ->name('unit-pendidikan.toggle');
+        });
     });
 });
 
