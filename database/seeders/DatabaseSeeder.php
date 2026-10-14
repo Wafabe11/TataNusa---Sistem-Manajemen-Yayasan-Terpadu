@@ -15,13 +15,15 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-       $admin = new User([
-        'name' => 'Super Admin',
-        'username' => 'superadmin',
-        'email' => 'superadmin@edunexa.test',
-        'password' => 'GantiSaya123!',
-    ]);
-    $admin->role = User::ROLE_SUPER_ADMIN;
-    $admin->save();
+        $this->call(YayasanSeeder::class);
+
+        $admin = new User([
+            'name' => 'Super Admin',
+            'username' => 'superadmin',
+            'email' => 'superadmin@edunexa.test',
+            'password' => 'GantiSaya123!',
+        ]);
+        $admin->role = User::ROLE_SUPER_ADMIN;
+        $admin->save();
     }
 }

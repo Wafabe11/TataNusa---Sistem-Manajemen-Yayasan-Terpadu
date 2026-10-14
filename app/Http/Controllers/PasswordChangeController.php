@@ -2,10 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Rules\PasswordPolicy;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class PasswordChangeController extends Controller
@@ -21,21 +20,14 @@ class PasswordChangeController extends Controller
 
     public function update(Request $request): RedirectResponse
     {
-        $request->validate([
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
-        ], [
-            'password.required' => 'Password baru wajib diisi.',
-            'password.min' => 'Password minimal 8 karakter.',
-            'password.confirmed' => 'Konfirmasi password tidak sama.',
-        ]);
-
         $user = $request->user();
 
-        if (Hash::check($request->password, $user->password)) {
-            throw ValidationException::withMessages([
-                'password' => 'Password baru tidak boleh sama dengan password sementara.',
-            ]);
-        }
+        $request->validate([
+            'password' => ['required', 'string', 'confirmed', new PasswordPolicy($user)],
+        ], [
+            'password.required' => 'Password baru wajib diisi.',
+            'password.confirmed' => 'Konfirmasi password tidak sama.',
+        ]);
 
         $user->password = $request->password;
         $user->must_change_password = false;
