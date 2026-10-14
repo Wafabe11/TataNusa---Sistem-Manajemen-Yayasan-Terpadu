@@ -13,7 +13,7 @@
             [null, [
                 ['Dashboard', 'home', 'dashboard'],
                 ['Unit Pendidikan', 'building-office-2', 'unit-pendidikan.index', 'unit-pendidikan.*'],
-                ['Akun Admin Unit', 'key', null],
+                ['Akun Admin Unit', 'key', 'admin-unit.index', 'admin-unit.*'],
             ]],
             ['Pengawasan', [
                 ['Audit Absensi', 'shield-check', null],

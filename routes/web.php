@@ -1,12 +1,17 @@
 <?php
 
+use App\Http\Controllers\AdminUnitController;
 use App\Http\Controllers\PasswordChangeController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\UnitPendidikanController;
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\EnsurePasswordChanged;
 use App\Http\Middleware\EnsureRole;
+use App\Models\User;
 use Illuminate\Support\Facades\Route;
+
+// {admin} hanya cocok dengan akun Admin Unit. Id akun lain menghasilkan 404.
+Route::bind('admin', fn (string $value) => User::where('role', User::ROLE_ADMIN_UNIT)->findOrFail($value));
 
 Route::get('/', fn () => redirect()->route('dashboard'));
 
@@ -39,6 +44,14 @@ Route::middleware(['auth', EnsureAccountIsActive::class])->group(function () {
                 ->except(['show', 'destroy']);
             Route::patch('unit-pendidikan/{unit}/status', [UnitPendidikanController::class, 'toggle'])
                 ->name('unit-pendidikan.toggle');
+
+            Route::resource('admin-unit', AdminUnitController::class)
+                ->parameters(['admin-unit' => 'admin'])
+                ->except(['show', 'destroy']);
+            Route::patch('admin-unit/{admin}/status', [AdminUnitController::class, 'toggle'])
+                ->name('admin-unit.toggle');
+            Route::post('admin-unit/{admin}/reset-password', [AdminUnitController::class, 'resetPassword'])
+                ->name('admin-unit.reset');
         });
     });
 });
