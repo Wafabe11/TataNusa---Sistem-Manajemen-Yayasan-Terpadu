@@ -2,8 +2,10 @@
 
 use App\Http\Controllers\AdminUnitController;
 use App\Http\Controllers\GuruController;
+use App\Http\Controllers\MataPelajaranController;
 use App\Http\Controllers\PasswordChangeController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\RuangController;
 use App\Http\Controllers\TahunAjaranController;
 use App\Http\Controllers\UnitPendidikanController;
 use App\Http\Middleware\EnsureAccountIsActive;
@@ -72,6 +74,18 @@ Route::middleware(['auth', EnsureAccountIsActive::class])->group(function () {
                 ->except(['show']);
             Route::patch('tahun-ajaran/{tahunAjaran}/status', [TahunAjaranController::class, 'status'])
                 ->name('tahun-ajaran.status');
+
+            Route::resource('ruang', RuangController::class)
+                ->parameters(['ruang' => 'ruang'])
+                ->except(['show']);
+            Route::patch('ruang/{ruang}/status', [RuangController::class, 'status'])
+                ->name('ruang.status');
+
+            Route::resource('mata-pelajaran', MataPelajaranController::class)
+                ->parameters(['mata-pelajaran' => 'mataPelajaran'])
+                ->except(['show']);
+            Route::patch('mata-pelajaran/{mataPelajaran}/status', [MataPelajaranController::class, 'status'])
+                ->name('mata-pelajaran.status');
         });
     });
 });
