@@ -47,6 +47,12 @@ class User extends Authenticatable
         return $this->belongsTo(Guru::class, 'guru_id');
     }
 
+        /** Admin Unit di unit yang nonaktif: boleh melihat, tidak boleh mengubah data. */
+    public function isUnitReadOnly(): bool
+    {
+        return $this->isAdminUnit() && $this->unit !== null && ! $this->unit->is_active;
+    }
+
     /**
      * Get the attributes that should be cast.
      *

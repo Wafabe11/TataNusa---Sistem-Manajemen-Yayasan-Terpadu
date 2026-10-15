@@ -1,3 +1,5 @@
+@php $readOnly = auth()->user()->isUnitReadOnly(); @endphp
+
 <x-app-layout>
     <x-slot name="header">Guru &amp; Akun</x-slot>
 
@@ -22,10 +24,12 @@
             <button type="submit" class="rounded-lg border border-slate-300 px-3 text-sm font-medium text-slate-700 hover:bg-slate-50">Cari</button>
         </form>
 
-        <a href="{{ route('guru.create') }}"
-           class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">
-            <x-heroicon-o-plus class="h-4 w-4" /> Tambah guru
-        </a>
+        @unless ($readOnly)
+            <a href="{{ route('guru.create') }}"
+               class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">
+                <x-heroicon-o-plus class="h-4 w-4" /> Tambah guru
+            </a>
+        @endunless
     </div>
 
     <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
@@ -38,7 +42,9 @@
                         <th class="px-5 py-3 font-medium">Email</th>
                         <th class="px-5 py-3 font-medium">Telepon</th>
                         <th class="px-5 py-3 font-medium">Status</th>
-                        <th class="px-5 py-3 text-right font-medium">Aksi</th>
+                        @unless ($readOnly)
+                            <th class="px-5 py-3 text-right font-medium">Aksi</th>
+                        @endunless
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
@@ -64,38 +70,42 @@
                                     <span class="ml-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-medium text-amber-700">Belum ganti password</span>
                                 @endif
                             </td>
-                            <td class="whitespace-nowrap px-5 py-3 text-right">
-                                <a href="{{ route('guru.edit', $g) }}" class="font-medium text-indigo-600 hover:text-indigo-800">Ubah</a>
+                            @unless ($readOnly)
+                                <td class="whitespace-nowrap px-5 py-3 text-right">
+                                    <a href="{{ route('guru.edit', $g) }}" class="font-medium text-indigo-600 hover:text-indigo-800">Ubah</a>
 
-                                <form method="POST" action="{{ route('guru.reset', $g) }}" class="ml-3 inline"
-                                      onsubmit="return confirm(@js('Reset password ' . $g->nama_lengkap . '? Password lama tidak berlaku lagi dan sesi login guru ini diakhiri.'))">
-                                    @csrf
-                                    <button type="submit" class="font-medium text-slate-600 hover:text-slate-900">Reset password</button>
-                                </form>
+                                    <form method="POST" action="{{ route('guru.reset', $g) }}" class="ml-3 inline"
+                                          onsubmit="return confirm(@js('Reset password ' . $g->nama_lengkap . '? Password lama tidak berlaku lagi dan sesi login guru ini diakhiri.'))">
+                                        @csrf
+                                        <button type="submit" class="font-medium text-slate-600 hover:text-slate-900">Reset password</button>
+                                    </form>
 
-                                <form method="POST" action="{{ route('guru.toggle', $g) }}" class="ml-3 inline"
-                                      onsubmit="return confirm(@js(($a->is_active ? 'Nonaktifkan' : 'Aktifkan') . ' ' . $g->nama_lengkap . ' di unit ini?'))">
-                                    @csrf
-                                    @method('PATCH')
-                                    <button type="submit" class="font-medium {{ $a->is_active ? 'text-amber-600 hover:text-amber-800' : 'text-green-600 hover:text-green-800' }}">
-                                        {{ $a->is_active ? 'Nonaktifkan' : 'Aktifkan' }}
-                                    </button>
-                                </form>
+                                    <form method="POST" action="{{ route('guru.toggle', $g) }}" class="ml-3 inline"
+                                          onsubmit="return confirm(@js(($a->is_active ? 'Nonaktifkan' : 'Aktifkan') . ' ' . $g->nama_lengkap . ' di unit ini?'))">
+                                        @csrf
+                                        @method('PATCH')
+                                        <button type="submit" class="font-medium {{ $a->is_active ? 'text-amber-600 hover:text-amber-800' : 'text-green-600 hover:text-green-800' }}">
+                                            {{ $a->is_active ? 'Nonaktifkan' : 'Aktifkan' }}
+                                        </button>
+                                    </form>
 
-                                <form method="POST" action="{{ route('guru.destroy', $g) }}" class="ml-3 inline"
-                                      onsubmit="const v = prompt(@js('HAPUS PERMANEN ' . $g->nama_lengkap . '. Tindakan ini tidak bisa dibatalkan. Ketik username (' . ($akun?->username ?? $g->nama_lengkap) . ') untuk melanjutkan:')); if (v === null) { return false; } this.konfirmasi.value = v;">
-                                    @csrf
-                                    @method('DELETE')
-                                    <input type="hidden" name="konfirmasi" value="">
-                                    <button type="submit" class="font-medium text-red-600 hover:text-red-800">Hapus</button>
-                                </form>
-                            </td>
+                                    <form method="POST" action="{{ route('guru.destroy', $g) }}" class="ml-3 inline"
+                                          onsubmit="const v = prompt(@js('HAPUS PERMANEN ' . $g->nama_lengkap . '. Tindakan ini tidak bisa dibatalkan. Ketik username (' . ($akun?->username ?? $g->nama_lengkap) . ') untuk melanjutkan:')); if (v === null) { return false; } this.konfirmasi.value = v;">
+                                        @csrf
+                                        @method('DELETE')
+                                        <input type="hidden" name="konfirmasi" value="">
+                                        <button type="submit" class="font-medium text-red-600 hover:text-red-800">Hapus</button>
+                                    </form>
+                                </td>
+                            @endunless
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="px-5 py-10 text-center text-slate-500">
+                            <td colspan="{{ $readOnly ? 5 : 6 }}" class="px-5 py-10 text-center text-slate-500">
                                 @if (request('q'))
                                     Tidak ada guru yang cocok dengan pencarian.
+                                @elseif ($readOnly)
+                                    Belum ada guru di unit ini.
                                 @else
                                     Belum ada guru di unit ini. Klik "Tambah guru" untuk membuat yang pertama.
                                 @endif

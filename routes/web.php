@@ -4,10 +4,12 @@ use App\Http\Controllers\AdminUnitController;
 use App\Http\Controllers\GuruController;
 use App\Http\Controllers\PasswordChangeController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\TahunAjaranController;
 use App\Http\Controllers\UnitPendidikanController;
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\EnsurePasswordChanged;
 use App\Http\Middleware\EnsureRole;
+use App\Http\Middleware\EnsureUnitWritable;
 use App\Models\User;
 use Illuminate\Support\Facades\Route;
 
@@ -55,8 +57,8 @@ Route::middleware(['auth', EnsureAccountIsActive::class])->group(function () {
                 ->name('admin-unit.reset');
         });
 
-        // Khusus Admin Unit
-        Route::middleware(EnsureRole::class . ':ADMIN_UNIT')->group(function () {
+        // Khusus Admin Unit (mode hanya lihat otomatis berlaku jika unitnya nonaktif)
+        Route::middleware([EnsureRole::class . ':ADMIN_UNIT', EnsureUnitWritable::class])->group(function () {
             Route::resource('guru', GuruController::class)
                 ->parameters(['guru' => 'guru'])
                 ->except(['show']);
@@ -64,6 +66,12 @@ Route::middleware(['auth', EnsureAccountIsActive::class])->group(function () {
                 ->name('guru.toggle');
             Route::post('guru/{guru}/reset-password', [GuruController::class, 'resetPassword'])
                 ->name('guru.reset');
+
+            Route::resource('tahun-ajaran', TahunAjaranController::class)
+                ->parameters(['tahun-ajaran' => 'tahunAjaran'])
+                ->except(['show']);
+            Route::patch('tahun-ajaran/{tahunAjaran}/status', [TahunAjaranController::class, 'status'])
+                ->name('tahun-ajaran.status');
         });
     });
 });

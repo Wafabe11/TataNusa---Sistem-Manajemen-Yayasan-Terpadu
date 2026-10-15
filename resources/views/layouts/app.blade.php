@@ -25,6 +25,17 @@
             </header>
 
             <main class="flex-1 p-4 lg:p-8">
+                @if (auth()->user()->isUnitReadOnly())
+                    <div role="status" class="mb-6 flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                        <x-heroicon-o-eye class="mt-0.5 h-5 w-5 flex-none" />
+                        <p>
+                            <strong>Mode hanya lihat.</strong>
+                            {{ auth()->user()->unit->nama }} sedang nonaktif. Anda tetap bisa melihat data,
+                            tetapi tidak dapat menambah, mengubah, atau menghapus.
+                        </p>
+                    </div>
+                @endif
+
                 @isset($header)
                     <div class="mb-6 text-2xl font-bold text-slate-900">{{ $header }}</div>
                 @endisset

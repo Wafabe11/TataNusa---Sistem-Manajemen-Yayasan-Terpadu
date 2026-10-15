@@ -29,7 +29,7 @@
                 ['Laporan', 'chart-bar', null],
             ]],
             ['Data Akademik', [
-                ['Tahun Ajaran', 'calendar', null],
+                ['Tahun Ajaran', 'calendar', 'tahun-ajaran.index', 'tahun-ajaran.*'],
                 ['Guru & Akun', 'user', 'guru.index', 'guru.*'],
                 ['Siswa', 'users', null],
                 ['Kelas', 'user-group', null],
