@@ -5,6 +5,10 @@
         <div role="status" class="mb-4 rounded-xl bg-green-50 px-4 py-3 text-sm text-green-700">{{ session('status') }}</div>
     @endif
 
+    @if (session('error'))
+            <div role="alert" class="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{{ session('error') }}</div>
+    @endif
+
     @if (session('credentials'))
         @include('admin-unit._credentials', ['c' => session('credentials')])
     @endif
@@ -67,6 +71,14 @@
                                     <button type="submit" class="font-medium {{ $a->is_active ? 'text-amber-600 hover:text-amber-800' : 'text-green-600 hover:text-green-800' }}">
                                         {{ $a->is_active ? 'Nonaktifkan' : 'Aktifkan' }}
                                     </button>
+                                </form>
+
+                                <form method="POST" action="{{ route('admin-unit.destroy', $a) }}" class="ml-3 inline"
+                                      onsubmit="const v = prompt(@js('HAPUS PERMANEN akun ' . $a->name . '. Tindakan ini tidak bisa dibatalkan. Ketik username (' . $a->username . ') untuk melanjutkan:')); if (v === null) { return false; } this.konfirmasi.value = v;">
+                                    @csrf
+                                    @method('DELETE')
+                                    <input type="hidden" name="konfirmasi" value="">
+                                    <button type="submit" class="font-medium text-red-600 hover:text-red-800">Hapus</button>
                                 </form>
                             </td>
                         </tr>

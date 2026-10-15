@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AdminUnitController;
+use App\Http\Controllers\GuruController;
 use App\Http\Controllers\PasswordChangeController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\UnitPendidikanController;
@@ -47,11 +48,22 @@ Route::middleware(['auth', EnsureAccountIsActive::class])->group(function () {
 
             Route::resource('admin-unit', AdminUnitController::class)
                 ->parameters(['admin-unit' => 'admin'])
-                ->except(['show', 'destroy']);
+                ->except(['show']);
             Route::patch('admin-unit/{admin}/status', [AdminUnitController::class, 'toggle'])
                 ->name('admin-unit.toggle');
             Route::post('admin-unit/{admin}/reset-password', [AdminUnitController::class, 'resetPassword'])
                 ->name('admin-unit.reset');
+        });
+
+        // Khusus Admin Unit
+        Route::middleware(EnsureRole::class . ':ADMIN_UNIT')->group(function () {
+            Route::resource('guru', GuruController::class)
+                ->parameters(['guru' => 'guru'])
+                ->except(['show']);
+            Route::patch('guru/{guru}/status', [GuruController::class, 'toggle'])
+                ->name('guru.toggle');
+            Route::post('guru/{guru}/reset-password', [GuruController::class, 'resetPassword'])
+                ->name('guru.reset');
         });
     });
 });

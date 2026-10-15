@@ -30,7 +30,7 @@
             ]],
             ['Data Akademik', [
                 ['Tahun Ajaran', 'calendar', null],
-                ['Guru & Akun', 'user', null],
+                ['Guru & Akun', 'user', 'guru.index', 'guru.*'],
                 ['Siswa', 'users', null],
                 ['Kelas', 'user-group', null],
                 ['Mata Pelajaran', 'book-open', null],

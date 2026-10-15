@@ -42,6 +42,11 @@ class User extends Authenticatable
         return $this->belongsTo(UnitPendidikan::class, 'unit_id');
     }
 
+    public function guru(): BelongsTo
+    {
+        return $this->belongsTo(Guru::class, 'guru_id');
+    }
+
     /**
      * Get the attributes that should be cast.
      *

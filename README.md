@@ -56,3 +56,40 @@ If you discover a security vulnerability within Laravel, please send an e-mail t
 ## License
 
 The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+
+
+graph TD
+    %% Warna dan Tema Bawaan
+    classDef superAdmin fill:#f9e79f,stroke:#f39c12,stroke-width:2px;
+    classDef adminUnit fill:#aed6f1,stroke:#2980b9,stroke-width:2px;
+    classDef guru fill:#abebc6,stroke:#27ae60,stroke-width:2px;
+    classDef aksi fill:#ffffff,stroke:#333,stroke-width:1px;
+
+    subgraph Super_Admin [1. Wilayah Super Admin]
+        SA1([Login Super Admin]):::superAdmin --> SA2[Buat Data Yayasan]:::aksi
+        SA2 --> SA3[Buat Unit Pendidikan<br>SD, SMP, SMK, Univ]:::aksi
+        SA3 --> SA4[Generate Akun Admin Unit]:::aksi
+    end
+
+    subgraph Admin_Unit [2. Wilayah Admin Unit]
+        AU1([Login Admin Unit]):::adminUnit --> AU2[Input Data Master:<br>Kelas, Mapel, Siswa, Guru]:::aksi
+        AU2 --> AU3[Generate Akun Guru<br>& Password Sementara]:::aksi
+        AU3 --> AU4[Susun Jadwal Mengajar<br>Guru X di Kelas Y]:::aksi
+        AU6[Cetak Rekap Laporan<br>Absensi & Jurnal PDF]:::aksi
+    end
+
+    subgraph Guru [3. Wilayah Guru / Dosen]
+        G1([Login Guru]):::guru --> G2{Pertama Kali<br>Login?}:::aksi
+        G2 -- Ya --> G3[Paksa Ganti Password]:::aksi --> G4
+        G2 -- Tidak --> G4[Dasbor: Lihat Jadwal<br>Mengajar Hari Ini]:::aksi
+        G4 --> G5[Pilih Kelas / Jadwal]:::aksi
+        G5 --> G6[Input Absensi Siswa<br>Hadir/Izin/Alpa]:::aksi
+        G6 --> G7[Ketik Jurnal Materi Harian]:::aksi
+        G7 --> G8([Simpan & Selesai]):::guru
+    end
+
+    %% Garis Penghubung Antar Role (Relasi)
+    SA4 -. "Memberikan Akses ke Unit" .-> AU1
+    AU3 -. "Memberikan Kredensial" .-> G1
+    AU4 -. "Menampilkan Jadwal" .-> G4
+    G8 -. "Data Terkumpul" .-> AU6
