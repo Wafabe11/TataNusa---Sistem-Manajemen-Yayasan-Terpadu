@@ -31,8 +31,8 @@
             ['Data Akademik', [
                 ['Tahun Ajaran', 'calendar', 'tahun-ajaran.index', 'tahun-ajaran.*'],
                 ['Guru & Akun', 'user', 'guru.index', 'guru.*'],
-                ['Siswa', 'users', null],
-                ['Kelas', 'user-group', null],
+                ['Siswa', 'users', 'siswa.index', 'siswa.*'],
+                ['Kelas', 'user-group', 'kelas.index', 'kelas.*'],
                 ['Mata Pelajaran', 'book-open', 'mata-pelajaran.index', 'mata-pelajaran.*'],
                 ['Ruang', 'map-pin', 'ruang.index', 'ruang.*'],
                 ['Penugasan Mengajar', 'link', null],

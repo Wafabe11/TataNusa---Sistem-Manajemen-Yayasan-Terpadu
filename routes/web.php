@@ -2,10 +2,12 @@
 
 use App\Http\Controllers\AdminUnitController;
 use App\Http\Controllers\GuruController;
+use App\Http\Controllers\KelasController;
 use App\Http\Controllers\MataPelajaranController;
 use App\Http\Controllers\PasswordChangeController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RuangController;
+use App\Http\Controllers\SiswaController;
 use App\Http\Controllers\TahunAjaranController;
 use App\Http\Controllers\UnitPendidikanController;
 use App\Http\Middleware\EnsureAccountIsActive;
@@ -86,6 +88,24 @@ Route::middleware(['auth', EnsureAccountIsActive::class])->group(function () {
                 ->except(['show']);
             Route::patch('mata-pelajaran/{mataPelajaran}/status', [MataPelajaranController::class, 'status'])
                 ->name('mata-pelajaran.status');
+
+            Route::resource('siswa', SiswaController::class)
+                ->parameters(['siswa' => 'siswa'])
+                ->except(['show']);
+            Route::patch('siswa/{siswa}/status', [SiswaController::class, 'status'])
+                ->name('siswa.status');
+
+            Route::resource('kelas', KelasController::class)
+                ->parameters(['kelas' => 'kelas'])
+                ->except(['show']);
+            Route::patch('kelas/{kelas}/status', [KelasController::class, 'status'])
+                ->name('kelas.status');
+            Route::get('kelas/{kelas}/anggota', [KelasController::class, 'anggota'])
+                ->name('kelas.anggota');
+            Route::post('kelas/{kelas}/anggota', [KelasController::class, 'tambahAnggota'])
+                ->name('kelas.anggota.store');
+            Route::delete('kelas/{kelas}/anggota/{siswa}', [KelasController::class, 'hapusAnggota'])
+                ->name('kelas.anggota.destroy');
         });
     });
 });
