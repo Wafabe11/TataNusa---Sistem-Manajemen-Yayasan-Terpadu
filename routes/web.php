@@ -104,8 +104,10 @@ Route::middleware(['auth', EnsureAccountIsActive::class])->group(function () {
                 ->name('kelas.anggota');
             Route::post('kelas/{kelas}/anggota', [KelasController::class, 'tambahAnggota'])
                 ->name('kelas.anggota.store');
-            Route::delete('kelas/{kelas}/anggota/{siswa}', [KelasController::class, 'hapusAnggota'])
-                ->name('kelas.anggota.destroy');
+            Route::patch('kelas/{kelas}/anggota/{keanggotaan}/akhiri', [KelasController::class, 'akhiriAnggota'])
+                ->whereNumber('keanggotaan')->name('kelas.anggota.akhiri');
+            Route::delete('kelas/{kelas}/anggota/{keanggotaan}', [KelasController::class, 'batalkanAnggota'])
+                ->whereNumber('keanggotaan')->name('kelas.anggota.batal');
         });
     });
 });

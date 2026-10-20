@@ -26,7 +26,9 @@ class SiswaController extends Controller
             ->when($cari !== '', fn ($q) => $q->where(fn ($w) => $w
                 ->where('nama_lengkap', 'like', "%{$cari}%")
                 ->orWhere('nis_nim', 'like', "%{$cari}%")))
-            ->with(['kelas' => fn ($q) => $q->where('kelas.tahun_ajaran_id', $taAktif?->id ?? 0)])
+                ->with(['kelas' => fn ($q) => $q
+                ->where('kelas.tahun_ajaran_id', $taAktif?->id ?? 0)
+                ->whereNull('kelas_siswa.tanggal_berakhir')])
             ->orderByDesc('is_active')
             ->orderBy('nama_lengkap')
             ->paginate(25)

@@ -9,6 +9,7 @@ use App\Models\GuruUnit;
 use App\Models\Kelas;
 use App\Models\Siswa;
 use App\Models\TahunAjaran;
+use Carbon\Carbon;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -31,7 +32,8 @@ class KelasController extends Controller
             ? Kelas::where('unit_id', $unitId)
                 ->where('tahun_ajaran_id', $dipilih->id)
                 ->with('waliKelas')
-                ->withCount('siswa')
+                // Hanya anggota saat ini (tanggal berakhir kosong)
+                ->withCount(['siswa' => fn ($q) => $q->whereNull('kelas_siswa.tanggal_berakhir')])
                 ->orderByDesc('is_active')
                 ->orderBy('nama')
                 ->get()
@@ -116,10 +118,10 @@ class KelasController extends Controller
         try {
             $kelas->delete();
         } catch (QueryException $e) {
-            // 23000 = pelanggaran foreign key: kelas masih punya anggota atau dipakai data lain
+            // 23000 = pelanggaran foreign key: kelas pernah punya anggota (termasuk riwayat) atau dipakai data lain
             if ((string) $e->getCode() === '23000') {
                 return redirect($kembali)->with('error',
-                    "Kelas {$kelas->nama} masih memiliki siswa atau sudah dipakai data lain (misalnya penugasan) dan tidak bisa dihapus. Kosongkan anggotanya atau nonaktifkan saja.");
+                    "Kelas {$kelas->nama} pernah memiliki anggota atau sudah dipakai data lain (misalnya penugasan), jadi riwayatnya dipertahankan dan kelas tidak bisa dihapus. Nonaktifkan saja.");
             }
 
             throw $e;
@@ -132,19 +134,37 @@ class KelasController extends Controller
     {
         $this->milikUnit($kelas);
 
-        $anggota = $kelas->siswa()->orderBy('nama_lengkap')->get();
+        $kelas->load('tahunAjaran', 'waliKelas');
+        $ta = $kelas->tahunAjaran;
 
-        // Siswa aktif unit ini yang belum punya kelas di tahun ajaran yang sama
+        $semua = $kelas->siswa()
+            ->withPivot('id', 'tanggal_mulai', 'tanggal_berakhir')
+            ->orderBy('siswa.nama_lengkap')
+            ->get();
+
+        $anggota = $semua->filter(fn ($s) => $s->pivot->tanggal_berakhir === null)->values();
+        $riwayat = $semua->filter(fn ($s) => $s->pivot->tanggal_berakhir !== null)
+            ->sortByDesc(fn ($s) => $s->pivot->tanggal_berakhir)->values();
+
+        // Siswa aktif unit ini yang belum punya keanggotaan berjalan di tahun ajaran yang sama
         $kandidat = Siswa::where('unit_id', $kelas->unit_id)
             ->where('is_active', true)
-            ->whereNotIn('id', $this->siswaSudahBerkelas($kelas->tahun_ajaran_id))
+            ->whereNotIn('id', $this->keanggotaanTerhalang($ta->id))
             ->orderBy('nama_lengkap')
             ->get();
 
+        // Tanggal bawaan: hari ini, dijepit ke dalam rentang tahun ajaran
+        $defaultMulai = Carbon::today()
+            ->max($ta->tanggal_mulai->copy())
+            ->min($ta->tanggal_selesai->copy())
+            ->toDateString();
+
         return view('kelas.anggota', [
-            'kelas' => $kelas->load('tahunAjaran', 'waliKelas'),
+            'kelas' => $kelas,
             'anggota' => $anggota,
+            'riwayat' => $riwayat,
             'kandidat' => $kandidat,
+            'defaultMulai' => $defaultMulai,
         ]);
     }
 
@@ -156,6 +176,21 @@ class KelasController extends Controller
             return back()->with('error', 'Kelas nonaktif tidak bisa menerima anggota baru.');
         }
 
+        $ta = $kelas->tahunAjaran;
+
+        $request->validate([
+            'tanggal_mulai' => [
+                'required', 'date',
+                'after_or_equal:' . $ta->tanggal_mulai->toDateString(),
+                'before_or_equal:' . $ta->tanggal_selesai->toDateString(),
+            ],
+        ], [
+            'tanggal_mulai.required' => 'Tanggal mulai wajib diisi.',
+            'tanggal_mulai.date' => 'Tanggal mulai tidak valid.',
+            'tanggal_mulai.after_or_equal' => 'Tanggal mulai tidak boleh sebelum awal tahun ajaran (:date).',
+            'tanggal_mulai.before_or_equal' => 'Tanggal mulai tidak boleh setelah akhir tahun ajaran (:date).',
+        ]);
+
         $ids = collect($request->input('siswa_id', []))
             ->map(fn ($v) => (int) $v)->filter()->unique()->values();
 
@@ -163,19 +198,30 @@ class KelasController extends Controller
             return back()->with('error', 'Pilih minimal satu siswa.');
         }
 
+        $mulai = Carbon::parse($request->input('tanggal_mulai'))->toDateString();
         $jumlah = 0;
 
-        DB::transaction(function () use ($kelas, $ids, &$jumlah) {
+        DB::transaction(function () use ($kelas, $ids, $mulai, &$jumlah) {
             // Kunci tahun ajaran supaya dua permintaan bersamaan tidak memasukkan siswa yang sama ke dua kelas
             TahunAjaran::whereKey($kelas->tahun_ajaran_id)->lockForUpdate()->first();
 
             $valid = Siswa::where('unit_id', $kelas->unit_id)
                 ->where('is_active', true)
                 ->whereIn('id', $ids)
-                ->whereNotIn('id', $this->siswaSudahBerkelas($kelas->tahun_ajaran_id))
+                ->whereNotIn('id', $this->keanggotaanTerhalang($kelas->tahun_ajaran_id, $mulai))
                 ->pluck('id');
 
-            $kelas->siswa()->attach($valid->all());
+            $now = now();
+
+            DB::table('kelas_siswa')->insert($valid->map(fn ($id) => [
+                'kelas_id' => $kelas->id,
+                'siswa_id' => $id,
+                'tanggal_mulai' => $mulai,
+                'tanggal_berakhir' => null,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ])->all());
+
             $jumlah = $valid->count();
         });
 
@@ -183,20 +229,65 @@ class KelasController extends Controller
         $pesan = "{$jumlah} siswa ditambahkan ke kelas {$kelas->nama}.";
 
         if ($dilewati > 0) {
-            $pesan .= " {$dilewati} dilewati karena nonaktif atau sudah punya kelas di tahun ajaran ini.";
+            $pesan .= " {$dilewati} dilewati karena nonaktif, masih menjadi anggota kelas lain, atau keanggotaan sebelumnya belum berakhir sebelum tanggal mulai.";
         }
 
         return back()->with('status', $pesan);
     }
 
-    public function hapusAnggota(Kelas $kelas, Siswa $siswa): RedirectResponse
+    /** Mengakhiri keanggotaan: siswa keluar, riwayat tetap tersimpan. */
+    public function akhiriAnggota(Request $request, Kelas $kelas, int $keanggotaan): RedirectResponse
     {
         $this->milikUnit($kelas);
-        abort_if($siswa->unit_id !== $this->unitId(), 403);
 
-        $kelas->siswa()->detach($siswa->id);
+        $baris = $this->barisKeanggotaan($kelas, $keanggotaan);
 
-        return back()->with('status', "{$siswa->nama_lengkap} dikeluarkan dari kelas {$kelas->nama}.");
+        if ($baris->tanggal_berakhir !== null) {
+            return back()->with('error', 'Keanggotaan ini sudah berakhir.');
+        }
+
+        $mulai = Carbon::parse($baris->tanggal_mulai)->toDateString();
+        $akhirTa = $kelas->tahunAjaran->tanggal_selesai->toDateString();
+
+        $request->validate([
+            'tanggal_berakhir' => ['required', 'date', 'after_or_equal:' . $mulai, 'before_or_equal:' . $akhirTa],
+        ], [
+            'tanggal_berakhir.required' => 'Tanggal berakhir wajib diisi.',
+            'tanggal_berakhir.date' => 'Tanggal berakhir tidak valid.',
+            'tanggal_berakhir.after_or_equal' => 'Tanggal berakhir tidak boleh sebelum tanggal mulai (:date).',
+            'tanggal_berakhir.before_or_equal' => 'Tanggal berakhir tidak boleh setelah akhir tahun ajaran (:date).',
+        ]);
+
+        $berakhir = Carbon::parse($request->input('tanggal_berakhir'));
+
+        DB::table('kelas_siswa')->where('id', $baris->id)->update([
+            'tanggal_berakhir' => $berakhir->toDateString(),
+            'updated_at' => now(),
+        ]);
+
+        $siswa = Siswa::find($baris->siswa_id);
+
+        return back()->with('status',
+            "{$siswa?->nama_lengkap} dikeluarkan dari kelas {$kelas->nama} (hari terakhir {$berakhir->translatedFormat('d M Y')}).");
+    }
+
+    /** Membatalkan entri salah input. Hanya pada hari yang sama dengan saat entri dibuat. */
+    public function batalkanAnggota(Kelas $kelas, int $keanggotaan): RedirectResponse
+    {
+        $this->milikUnit($kelas);
+
+        $baris = $this->barisKeanggotaan($kelas, $keanggotaan);
+
+        if (! Carbon::parse($baris->created_at)->isToday()) {
+            return back()->with('error',
+                'Entri hanya bisa dibatalkan pada hari yang sama dengan saat dibuat. Gunakan "Keluarkan" untuk mengakhiri keanggotaan.');
+        }
+
+        DB::table('kelas_siswa')->where('id', $baris->id)->delete();
+
+        $siswa = Siswa::find($baris->siswa_id);
+
+        return back()->with('status', "Entri {$siswa?->nama_lengkap} di kelas {$kelas->nama} dibatalkan.");
     }
 
     private function tahunAjarans()
@@ -218,13 +309,33 @@ class KelasController extends Controller
         })->orderBy('nama_lengkap')->get();
     }
 
-    /** Subquery: id siswa yang sudah punya kelas di tahun ajaran ini. */
-    private function siswaSudahBerkelas(int $tahunAjaranId)
+    /**
+     * Subquery: id siswa yang belum boleh dimasukkan ke kelas baru di tahun ajaran ini.
+     * Tanpa $mulai: yang masih punya keanggotaan berjalan.
+     * Dengan $mulai: juga yang keanggotaan sebelumnya berakhir pada atau setelah tanggal itu (tumpang tindih).
+     */
+    private function keanggotaanTerhalang(int $tahunAjaranId, ?string $mulai = null)
     {
         return DB::table('kelas_siswa')
             ->join('kelas', 'kelas.id', '=', 'kelas_siswa.kelas_id')
             ->where('kelas.tahun_ajaran_id', $tahunAjaranId)
+            ->where(function ($q) use ($mulai) {
+                $q->whereNull('kelas_siswa.tanggal_berakhir');
+
+                if ($mulai !== null) {
+                    $q->orWhere('kelas_siswa.tanggal_berakhir', '>=', $mulai);
+                }
+            })
             ->select('kelas_siswa.siswa_id');
+    }
+
+    /** Baris keanggotaan yang benar-benar milik kelas ini. Selain itu: 404. */
+    private function barisKeanggotaan(Kelas $kelas, int $id): object
+    {
+        return DB::table('kelas_siswa')
+            ->where('id', $id)
+            ->where('kelas_id', $kelas->id)
+            ->first() ?? abort(404);
     }
 
     /** Data milik unit lain: 403 (E14). */
