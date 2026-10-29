@@ -11,6 +11,10 @@
         <div role="alert" class="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{{ session('error') }}</div>
     @endif
 
+    @if ($errors->any())
+        <div role="alert" class="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{{ $errors->first() }}</div>
+    @endif
+
     @if ($tahunAjarans->isEmpty())
         <div class="rounded-xl border border-amber-300 bg-amber-50 p-5 text-sm text-amber-800">
             Belum ada tahun ajaran di unit ini. Kelas selalu terikat pada satu tahun ajaran, jadi buat dulu di menu
@@ -38,6 +42,55 @@
                 </a>
             @endunless
         </div>
+
+        @unless ($readOnly)
+            @php
+                $sumberList = $tahunAjarans->where('id', '!=', $dipilih->id)
+                    ->filter(fn ($t) => ($jumlahKelas[$t->id] ?? 0) > 0);
+                $kelasTujuan = $jumlahKelas[$dipilih->id] ?? 0;
+            @endphp
+
+            @if ($sumberList->isNotEmpty())
+                <details class="mb-4 rounded-xl border border-slate-200 bg-white shadow-sm" @if ($kelasTujuan === 0) open @endif>
+                    <summary class="cursor-pointer px-5 py-3 text-sm font-semibold text-slate-900">
+                        Salin kelas dari tahun ajaran lain ke {{ $dipilih->nama }}
+                    </summary>
+
+                    <form method="POST" action="{{ route('kelas.salin') }}" class="border-t border-slate-100 p-5"
+                          onsubmit="return confirm('Salin kelas aktif beserta anggota saat ini dari ' + this.sumber.selectedOptions[0].text + ' ke ' + @js($dipilih->nama) + '?')">
+                        @csrf
+                        <input type="hidden" name="target" value="{{ $dipilih->id }}">
+
+                        <label for="sumber" class="block text-sm font-medium text-slate-700">Salin dari</label>
+                        <select id="sumber" name="sumber" required
+                                class="mt-1.5 block w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:w-96">
+                            @foreach ($sumberList as $t)
+                                <option value="{{ $t->id }}">
+                                    {{ $t->nama }}{{ $t->is_active ? ' (aktif)' : ' (arsip)' }} - {{ $jumlahKelas[$t->id] }} kelas aktif
+                                </option>
+                            @endforeach
+                        </select>
+
+                        @if ($kelasTujuan > 0)
+                            <p class="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                                {{ $dipilih->nama }} sudah memiliki {{ $kelasTujuan }} kelas aktif. Kelas yang namanya sama akan dilewati, bukan ditimpa.
+                            </p>
+                        @endif
+
+                        <ul class="mt-3 list-inside list-disc space-y-1 text-xs text-slate-500">
+                            <li>Yang disalin: kelas aktif (nama, tingkat, wali kelas jika masih guru aktif) dan anggota yang saat ini masih tercatat.</li>
+                            <li>Tanggal mulai anggota di kelas baru adalah awal tahun ajaran {{ $dipilih->nama }}.</li>
+                            <li>Siswa nonaktif, kelas nonaktif, dan riwayat anggota tidak ikut. Nonaktifkan siswa yang sudah lulus sebelum menyalin.</li>
+                            <li>Data di tahun ajaran sumber tidak diubah. Setelah menyalin, sesuaikan nama dan tingkat kelas untuk kenaikan kelas.</li>
+                        </ul>
+
+                        <button type="submit" class="mt-4 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700">
+                            Salin ke {{ $dipilih->nama }}
+                        </button>
+                    </form>
+                </details>
+            @endif
+        @endunless
 
         <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
             <div class="overflow-x-auto">
@@ -101,7 +154,7 @@
                                     @if ($readOnly)
                                         Belum ada kelas di tahun ajaran ini.
                                     @else
-                                        Belum ada kelas di tahun ajaran ini. Klik "Tambah kelas" untuk membuat yang pertama.
+                                        Belum ada kelas di tahun ajaran ini. Klik "Tambah kelas" untuk membuat yang pertama, atau salin dari tahun ajaran lain.
                                     @endif
                                 </td>
                             </tr>

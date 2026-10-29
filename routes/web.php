@@ -95,6 +95,8 @@ Route::middleware(['auth', EnsureAccountIsActive::class])->group(function () {
             Route::patch('siswa/{siswa}/status', [SiswaController::class, 'status'])
                 ->name('siswa.status');
 
+            Route::post('kelas/salin', [KelasController::class, 'salin'])
+                ->name('kelas.salin');    
             Route::resource('kelas', KelasController::class)
                 ->parameters(['kelas' => 'kelas'])
                 ->except(['show']);

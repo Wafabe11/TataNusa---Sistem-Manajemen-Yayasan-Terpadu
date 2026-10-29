@@ -14,6 +14,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class KelasController extends Controller
@@ -39,10 +40,18 @@ class KelasController extends Controller
                 ->get()
             : collect();
 
+        // Jumlah kelas aktif per tahun ajaran, untuk panel "Salin kelas"
+        $jumlahKelas = Kelas::where('unit_id', $unitId)
+            ->where('is_active', true)
+            ->selectRaw('tahun_ajaran_id, COUNT(*) as total')
+            ->groupBy('tahun_ajaran_id')
+            ->pluck('total', 'tahun_ajaran_id');
+
         return view('kelas.index', [
             'items' => $items,
             'tahunAjarans' => $tahunAjarans,
             'dipilih' => $dipilih,
+            'jumlahKelas' => $jumlahKelas,
             'unit' => auth()->user()->unit,
         ]);
     }
@@ -128,6 +137,126 @@ class KelasController extends Controller
         }
 
         return redirect($kembali)->with('status', "Kelas {$kelas->nama} dihapus permanen.");
+    }
+
+    /** Menyalin kelas aktif dan anggota saat ini dari satu tahun ajaran ke tahun ajaran lain. */
+    public function salin(Request $request): RedirectResponse
+    {
+        $unitId = $this->unitId();
+
+        $data = $request->validate([
+            'sumber' => ['required', Rule::exists('tahun_ajaran', 'id')->where('unit_id', $unitId)],
+            'target' => ['required', 'different:sumber', Rule::exists('tahun_ajaran', 'id')->where('unit_id', $unitId)],
+        ], [
+            'sumber.required' => 'Pilih tahun ajaran sumber.',
+            'sumber.exists' => 'Tahun ajaran sumber tidak valid.',
+            'target.required' => 'Tahun ajaran tujuan tidak ditemukan.',
+            'target.exists' => 'Tahun ajaran tujuan tidak valid.',
+            'target.different' => 'Tahun ajaran sumber dan tujuan tidak boleh sama.',
+        ]);
+
+        $sumber = TahunAjaran::where('unit_id', $unitId)->findOrFail($data['sumber']);
+        $target = TahunAjaran::where('unit_id', $unitId)->findOrFail($data['target']);
+
+        $mulai = $target->tanggal_mulai->toDateString();
+        $now = now();
+
+        $kelasDisalin = 0;
+        $kelasDilewati = 0;
+        $anggotaDisalin = 0;
+        $anggotaDilewati = 0;
+
+        DB::transaction(function () use (
+            $unitId, $sumber, $target, $mulai, $now,
+            &$kelasDisalin, &$kelasDilewati, &$anggotaDisalin, &$anggotaDilewati
+        ) {
+            // Kunci tahun ajaran tujuan supaya dua permintaan bersamaan tidak membuat kelas ganda
+            TahunAjaran::whereKey($target->id)->lockForUpdate()->first();
+
+            $guruAktif = GuruUnit::where('unit_id', $unitId)->where('is_active', true)->pluck('guru_id')->all();
+
+            // Siswa yang sudah punya keanggotaan di tahun ajaran tujuan tidak disalin lagi
+            $terhalang = array_flip(
+                $this->keanggotaanTerhalang($target->id, $mulai)->pluck('siswa_id')->all()
+            );
+
+            $daftar = Kelas::where('unit_id', $unitId)
+                ->where('tahun_ajaran_id', $sumber->id)
+                ->where('is_active', true)
+                ->orderBy('nama')
+                ->get();
+
+            foreach ($daftar as $lama) {
+                $sudahAda = Kelas::where('tahun_ajaran_id', $target->id)->where('nama', $lama->nama)->exists();
+
+                if ($sudahAda) {
+                    $kelasDilewati++;
+                    continue;
+                }
+
+                $baru = new Kelas(['nama' => $lama->nama, 'tingkat' => $lama->tingkat]);
+                $baru->unit_id = $unitId;
+                $baru->tahun_ajaran_id = $target->id;
+                $baru->wali_kelas_id = in_array($lama->wali_kelas_id, $guruAktif, true) ? $lama->wali_kelas_id : null;
+                $baru->is_active = true;
+                $baru->save();
+                $kelasDisalin++;
+
+                $anggotaLama = DB::table('kelas_siswa')
+                    ->join('siswa', 'siswa.id', '=', 'kelas_siswa.siswa_id')
+                    ->where('kelas_siswa.kelas_id', $lama->id)
+                    ->whereNull('kelas_siswa.tanggal_berakhir')
+                    ->select('siswa.id', 'siswa.is_active')
+                    ->get();
+
+                $baris = [];
+
+                foreach ($anggotaLama as $s) {
+                    if (! $s->is_active || isset($terhalang[$s->id])) {
+                        $anggotaDilewati++;
+                        continue;
+                    }
+
+                    $baris[] = [
+                        'kelas_id' => $baru->id,
+                        'siswa_id' => $s->id,
+                        'tanggal_mulai' => $mulai,
+                        'tanggal_berakhir' => null,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ];
+                    $terhalang[$s->id] = true;
+                }
+
+                if ($baris) {
+                    DB::table('kelas_siswa')->insert($baris);
+                }
+
+                $anggotaDisalin += count($baris);
+            }
+        });
+
+        $kembali = route('kelas.index', ['ta' => $target->id]);
+
+        if ($kelasDisalin === 0 && $kelasDilewati === 0) {
+            return redirect($kembali)->with('error', "Tidak ada kelas aktif di {$sumber->nama} untuk disalin.");
+        }
+
+        $pesan = "{$kelasDisalin} kelas dan {$anggotaDisalin} anggota disalin dari {$sumber->nama} ke {$target->nama}.";
+
+        if ($kelasDilewati > 0) {
+            $pesan .= " {$kelasDilewati} kelas dilewati karena namanya sudah ada di tahun ajaran tujuan.";
+        }
+
+        if ($anggotaDilewati > 0) {
+            $pesan .= " {$anggotaDilewati} siswa dilewati karena nonaktif atau sudah punya kelas di tahun ajaran tujuan.";
+        }
+
+        if ($kelasDisalin > 0) {
+            $pesan .= ' Sesuaikan nama dan tingkat kelas jika ada kenaikan kelas.';
+        }
+
+        return redirect($kembali)->with('status', $pesan);
     }
 
     public function anggota(Kelas $kelas): View
