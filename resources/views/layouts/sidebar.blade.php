@@ -26,7 +26,7 @@
                 null,
                 [
                     ['Dashboard', 'home', 'dashboard'],
-                    ['Jadwal', 'calendar-days', null],
+                    ['Jadwal', 'calendar-days', 'jadwal.index', 'jadwal.*'],
                     ['Absensi', 'clipboard-document-check', null],
                     ['Riwayat Jurnal', 'document-text', null],
                     ['Laporan', 'chart-bar', null],

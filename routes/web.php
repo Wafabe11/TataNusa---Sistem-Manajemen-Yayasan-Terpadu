@@ -17,6 +17,7 @@ use App\Http\Middleware\EnsureUnitWritable;
 use App\Models\User;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\PenugasanMengajarController;
+use App\Http\Controllers\JadwalController;
 
 // {admin} hanya cocok dengan akun Admin Unit. Id akun lain menghasilkan 404.
 Route::bind('admin', fn (string $value) => User::where('role', User::ROLE_ADMIN_UNIT)->findOrFail($value));
@@ -115,7 +116,9 @@ Route::middleware(['auth', EnsureAccountIsActive::class])->group(function () {
                 ->parameters(['penugasan-mengajar' => 'penugasan'])
                 ->only(['index', 'create', 'store', 'destroy']);
             Route::patch('penugasan-mengajar/{penugasan}/status', [PenugasanMengajarController::class, 'status'])
-                ->name('penugasan-mengajar.status');
+                ->name('penugasan-mengajar.status');            
+            Route::resource('jadwal', JadwalController::class)
+                ->except(['show']);
         });
     });
 });
