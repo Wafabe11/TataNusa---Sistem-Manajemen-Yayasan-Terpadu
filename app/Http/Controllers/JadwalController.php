@@ -12,9 +12,11 @@ use App\Models\Kelas;
 use App\Models\PenugasanMengajar;
 use App\Models\Ruang;
 use App\Models\TahunAjaran;
+use App\Support\JadwalGrid;
 use App\Support\JadwalKonflik;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
@@ -26,10 +28,7 @@ class JadwalController extends Controller
     {
         $unitId = $this->unitId();
 
-        $tahunAjarans = TahunAjaran::where('unit_id', $unitId)
-            ->orderByDesc('is_active')
-            ->orderByDesc('tanggal_mulai')
-            ->get();
+        $tahunAjarans = $this->tahunAjarans();
 
         // Bawaan: tahun ajaran aktif, atau yang terbaru jika tidak ada yang aktif
         $dipilih = $tahunAjarans->firstWhere('id', (int) $request->query('ta')) ?? $tahunAjarans->first();
@@ -89,6 +88,57 @@ class JadwalController extends Controller
             'kelasList' => $kelasList,
             'guruList' => $guruList,
             'hariList' => Hari::cases(),
+            'unit' => auth()->user()->unit,
+        ]);
+    }
+
+    /** Tabel mingguan: per kelas (tahun ajaran terpilih) atau per guru (tahun ajaran aktif di semua unit). */
+    public function tabel(Request $request): View
+    {
+        $unitId = $this->unitId();
+
+        $tahunAjarans = $this->tahunAjarans();
+        $dipilih = $tahunAjarans->firstWhere('id', (int) $request->query('ta')) ?? $tahunAjarans->first();
+        $mode = $request->query('mode') === 'guru' ? 'guru' : 'kelas';
+
+        $kelasList = $dipilih
+            ? Kelas::where('unit_id', $unitId)
+                ->where('tahun_ajaran_id', $dipilih->id)
+                ->orderBy('nama')
+                ->get(['id', 'nama', 'tingkat', 'is_active'])
+            : collect();
+
+        // Hanya guru yang tertaut ke unit ini. Id guru lain jatuh ke guru pertama, tidak bocor.
+        $guruList = Guru::whereIn('id', GuruUnit::where('unit_id', $unitId)->select('guru_id'))
+            ->orderBy('nama_lengkap')
+            ->get(['id', 'nama_lengkap', 'is_active']);
+
+        $kelas = $kelasList->firstWhere('id', (int) $request->query('kelas')) ?? $kelasList->first();
+        $guru = $guruList->firstWhere('id', (int) $request->query('guru')) ?? $guruList->first();
+
+        $events = collect();
+
+        if ($mode === 'kelas' && $dipilih && $kelas) {
+            $events = $this->ambilJadwal(fn ($q) => $q
+                ->where('p.kelas_id', $kelas->id)
+                ->where('p.tahun_ajaran_id', $dipilih->id));
+        } elseif ($mode === 'guru' && $guru) {
+            $events = $this->ambilJadwal(fn ($q) => $q
+                ->where('p.guru_id', $guru->id)
+                ->where('ta.is_active', true));
+        }
+
+        return view('jadwal.tabel', [
+            'mode' => $mode,
+            'tahunAjarans' => $tahunAjarans,
+            'dipilih' => $dipilih,
+            'kelasList' => $kelasList,
+            'kelas' => $kelas,
+            'guruList' => $guruList,
+            'guru' => $guru,
+            'grid' => JadwalGrid::susun($events),
+            'hariList' => Hari::cases(),
+            'unitId' => $unitId,
             'unit' => auth()->user()->unit,
         ]);
     }
@@ -262,6 +312,39 @@ class JadwalController extends Controller
 
             return ['jadwal' => $j];
         }, 3);
+    }
+
+    /** Slot jadwal (belum dihapus) beserta data pendukung untuk tabel mingguan. */
+    private function ambilJadwal(\Closure $saring): Collection
+    {
+        $q = DB::table('jadwal')
+            ->join('penugasan_mengajar as p', 'p.id', '=', 'jadwal.penugasan_id')
+            ->join('tahun_ajaran as ta', 'ta.id', '=', 'p.tahun_ajaran_id')
+            ->join('guru as g', 'g.id', '=', 'p.guru_id')
+            ->join('mata_pelajaran as m', 'm.id', '=', 'p.mata_pelajaran_id')
+            ->join('kelas as k', 'k.id', '=', 'p.kelas_id')
+            ->join('unit_pendidikan as u', 'u.id', '=', 'k.unit_id')
+            ->join('ruang as r', 'r.id', '=', 'jadwal.ruang_id')
+            ->whereNull('jadwal.deleted_at');
+
+        $saring($q);
+
+        return $q->select([
+            'jadwal.id', 'jadwal.hari', 'jadwal.jam_mulai', 'jadwal.jam_selesai',
+            'g.nama_lengkap as guru',
+            'm.id as mapel_id', 'm.nama as mapel', 'm.kode as kode',
+            'k.nama as kelas', 'k.unit_id as unit_id', 'u.nama as unit',
+            'r.nama_kode as ruang',
+            'ta.is_active as ta_aktif',
+        ])->get();
+    }
+
+    private function tahunAjarans()
+    {
+        return TahunAjaran::where('unit_id', $this->unitId())
+            ->orderByDesc('is_active')
+            ->orderByDesc('tanggal_mulai')
+            ->get();
     }
 
     private function ruangOptions(?int $kecuali = null)

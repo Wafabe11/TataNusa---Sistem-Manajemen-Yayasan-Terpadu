@@ -5,6 +5,7 @@
 
 <x-app-layout>
     <x-slot name="header">Jadwal</x-slot>
+    @include('jadwal._tab', ['aktif' => 'daftar'])
 
     @if (session('status'))
         <div role="status" class="mb-4 rounded-xl bg-green-50 px-4 py-3 text-sm text-green-700">{{ session('status') }}

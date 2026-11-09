@@ -116,7 +116,9 @@ Route::middleware(['auth', EnsureAccountIsActive::class])->group(function () {
                 ->parameters(['penugasan-mengajar' => 'penugasan'])
                 ->only(['index', 'create', 'store', 'destroy']);
             Route::patch('penugasan-mengajar/{penugasan}/status', [PenugasanMengajarController::class, 'status'])
-                ->name('penugasan-mengajar.status');            
+                ->name('penugasan-mengajar.status');     
+            Route::get('jadwal/tabel', [JadwalController::class, 'tabel'])
+                ->name('jadwal.tabel');       
             Route::resource('jadwal', JadwalController::class)
                 ->except(['show']);
         });
