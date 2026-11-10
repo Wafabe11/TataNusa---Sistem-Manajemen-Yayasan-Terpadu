@@ -15,7 +15,7 @@
 
     @php
         // Foto latar opsional: simpan di public/images/login-bg.jpg
-        $bg = file_exists(public_path('images/login-bg.jpg')) ? asset('images/login-bg.jpg') : null;
+        $bg = file_exists(public_path('images/Login-bg.png')) ? asset('images/Login-bg.png') : null;
     @endphp
 
     <main
@@ -31,7 +31,7 @@
 
             <div class="absolute left-8 top-8 flex items-center gap-2 text-white">
                 <x-heroicon-o-academic-cap class="h-7 w-7" />
-                <span class="text-xl font-semibold">EduNexa</span>
+                <span class="text-xl font-semibold">TataNusa</span>
             </div>
 
             <div class="absolute bottom-10 left-8 right-8 text-white">

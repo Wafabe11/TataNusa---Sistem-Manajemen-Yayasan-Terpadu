@@ -69,8 +69,8 @@
                 <x-heroicon-o-academic-cap class="h-6 w-6" />
             </div>
             <div class="leading-tight">
-                <p class="text-sm font-bold text-ink">EduNexa</p>
-                <p class="text-xs text-ink-soft">Sistem Akademik Yayasan</p>
+                <p class="text-sm font-bold text-ink">TataNusa</p>
+                <p class="text-xs text-ink-soft">Sistem Akademik Terpadu</p>
             </div>
         </div>
         <button type="button" @click="open = false" aria-label="Tutup menu"
