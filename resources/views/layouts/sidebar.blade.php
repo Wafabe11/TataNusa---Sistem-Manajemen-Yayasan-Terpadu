@@ -60,23 +60,29 @@
     };
 @endphp
 
-<aside :class="open ? 'translate-x-0' : '-translate-x-full'"
-    class="fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-slate-200 bg-white transition-transform lg:static lg:translate-x-0">
+<aside :class="open ? 'translate-x-0 visible' : '-translate-x-full invisible'"
+    class="fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-line bg-white transition-transform lg:visible lg:static lg:translate-x-0">
 
-    <div class="flex items-center gap-3 px-5 py-5">
-        <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-600 text-white">
-            <x-heroicon-o-academic-cap class="h-6 w-6" />
+    <div class="flex items-center justify-between gap-3 px-5 py-5">
+        <div class="flex items-center gap-3">
+            <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-800 text-white">
+                <x-heroicon-o-academic-cap class="h-6 w-6" />
+            </div>
+            <div class="leading-tight">
+                <p class="text-sm font-bold text-ink">EduNexa</p>
+                <p class="text-xs text-ink-soft">Sistem Akademik Yayasan</p>
+            </div>
         </div>
-        <div class="leading-tight">
-            <p class="text-sm font-bold text-slate-900">EduNexa</p>
-            <p class="text-xs text-slate-500">Sistem Akademik Yayasan</p>
-        </div>
+        <button type="button" @click="open = false" aria-label="Tutup menu"
+            class="inline-flex h-11 w-11 items-center justify-center rounded-xl text-ink-soft transition-colors hover:bg-primary-50 lg:hidden">
+            <x-heroicon-o-x-mark class="h-5 w-5" />
+        </button>
     </div>
 
-    <nav class="flex-1 space-y-1 overflow-y-auto px-3 py-2">
+    <nav aria-label="Menu utama" class="flex-1 space-y-1 overflow-y-auto px-3 py-2">
         @foreach ($menus as [$title, $items])
             @if ($title)
-                <p class="px-3 pb-1 pt-5 text-xs font-semibold uppercase tracking-wider text-slate-400">
+                <p class="px-3 pb-1 pt-5 text-xs font-semibold uppercase tracking-wide text-ink-muted">
                     {{ $title }}</p>
             @endif
 
@@ -86,32 +92,33 @@
                     $routeName = $item[2] ?? null;
                     $pattern = $item[3] ?? $routeName;
                 @endphp
-                <x-sidebar-link :href="$routeName ? route($routeName) : '#'" :icon="$icon"
+                <x-sidebar-link :href="$routeName ? route($routeName) : null" :icon="$icon"
                     :active="(bool) ($pattern && request()->routeIs($pattern))">{{ $label }}</x-sidebar-link>
             @endforeach
         @endforeach
 
-        <p class="px-3 pb-1 pt-5 text-xs font-semibold uppercase tracking-wider text-slate-400">Pengaturan</p>
+        <p class="px-3 pb-1 pt-5 text-xs font-semibold uppercase tracking-wide text-ink-muted">Pengaturan</p>
         <x-sidebar-link :href="route('profile.edit')" icon="cog-6-tooth" :active="request()->routeIs('profile.*')">Profil</x-sidebar-link>
     </nav>
 
-    <div class="space-y-1 border-t border-slate-200 p-3">
+    <div class="border-t border-line p-3">
         <form method="POST" action="{{ route('logout') }}">
             @csrf
             <button type="submit"
-                class="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-100">
-                <x-heroicon-o-arrow-right-on-rectangle class="h-5 w-5" />
+                class="flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-ink-soft transition-colors hover:bg-primary-50 hover:text-ink">
+                <x-heroicon-o-arrow-right-on-rectangle class="h-5 w-5 flex-none" />
                 Keluar
             </button>
         </form>
-        <div class="flex items-center gap-3 px-3 pt-2">
-            <div
-                class="flex h-9 w-9 items-center justify-center rounded-full bg-indigo-100 text-sm font-semibold text-indigo-700">
+
+        <div class="mt-1 flex items-center gap-3 px-3 pt-2">
+            <div aria-hidden="true"
+                class="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-primary-100 text-sm font-semibold text-primary-800">
                 {{ strtoupper(substr($user->name, 0, 1)) }}
             </div>
             <div class="min-w-0 leading-tight">
-                <p class="truncate text-sm font-semibold text-slate-800">{{ $user->name }}</p>
-                <p class="text-xs text-slate-500">{{ $roleLabel }}</p>
+                <p class="truncate text-sm font-semibold text-ink">{{ $user->name }}</p>
+                <p class="text-xs text-ink-soft">{{ $roleLabel }}</p>
             </div>
         </div>
     </div>
