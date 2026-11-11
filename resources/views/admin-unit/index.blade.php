@@ -1,96 +1,79 @@
 <x-app-layout>
     <x-slot name="header">Akun Admin Unit</x-slot>
 
-    @if (session('status'))
-        <div role="status" class="mb-4 rounded-xl bg-green-50 px-4 py-3 text-sm text-green-700">{{ session('status') }}</div>
-    @endif
+    <x-slot name="actions">
+        <x-btn :href="route('admin-unit.create')">
+            <x-heroicon-o-plus class="h-4 w-4" /> Tambah akun
+        </x-btn>
+    </x-slot>
 
-    @if (session('error'))
-            <div role="alert" class="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{{ session('error') }}</div>
-    @endif
+    <x-flash />
 
     @if (session('credentials'))
         @include('admin-unit._credentials', ['c' => session('credentials')])
     @endif
 
-    <div class="mb-4 flex justify-end">
-        <a href="{{ route('admin-unit.create') }}"
-           class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">
-            <x-heroicon-o-plus class="h-4 w-4" /> Tambah akun
-        </a>
-    </div>
+    <x-data-table caption="Daftar akun Admin Unit">
+        <x-slot name="head">
+            <x-th>Nama</x-th>
+            <x-th>Username</x-th>
+            <x-th>Email</x-th>
+            <x-th>Unit</x-th>
+            <x-th>Status</x-th>
+            <x-th right>Aksi</x-th>
+        </x-slot>
 
-    <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div class="overflow-x-auto">
-            <table class="min-w-full text-sm">
-                <thead class="bg-slate-50 text-left text-slate-500">
-                    <tr>
-                        <th class="px-5 py-3 font-medium">Nama</th>
-                        <th class="px-5 py-3 font-medium">Username</th>
-                        <th class="px-5 py-3 font-medium">Email</th>
-                        <th class="px-5 py-3 font-medium">Unit</th>
-                        <th class="px-5 py-3 font-medium">Status</th>
-                        <th class="px-5 py-3 text-right font-medium">Aksi</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100">
-                    @forelse ($admins as $a)
-                        <tr class="{{ $a->is_active ? '' : 'bg-slate-50 text-slate-400' }}">
-                            <td class="px-5 py-3 font-medium {{ $a->is_active ? 'text-slate-900' : '' }}">{{ $a->name }}</td>
-                            <td class="px-5 py-3 font-mono">{{ $a->username }}</td>
-                            <td class="px-5 py-3">{{ $a->email }}</td>
-                            <td class="px-5 py-3">
-                                {{ $a->unit?->nama ?? '-' }}
-                                @if ($a->unit && ! $a->unit->is_active)
-                                    <span class="ml-1 rounded-full bg-slate-200 px-2 py-0.5 text-xs text-slate-600">unit nonaktif</span>
-                                @endif
-                            </td>
-                            <td class="px-5 py-3">
-                                @if ($a->is_active)
-                                    <span class="rounded-full bg-green-100 px-2.5 py-1 text-xs font-medium text-green-700">Aktif</span>
-                                @else
-                                    <span class="rounded-full bg-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600">Nonaktif</span>
-                                @endif
-                                @if ($a->must_change_password)
-                                    <span class="ml-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-medium text-amber-700">Belum ganti password</span>
-                                @endif
-                            </td>
-                            <td class="whitespace-nowrap px-5 py-3 text-right">
-                                <a href="{{ route('admin-unit.edit', $a) }}" class="font-medium text-indigo-600 hover:text-indigo-800">Ubah</a>
+        @forelse ($admins as $a)
+            <tr class="{{ $a->is_active ? '' : 'bg-canvas text-ink-soft' }}">
+                <x-td class="font-medium {{ $a->is_active ? 'text-ink' : '' }}">{{ $a->name }}</x-td>
+                <x-td class="font-mono">{{ $a->username }}</x-td>
+                <x-td class="break-all">{{ $a->email }}</x-td>
+                <x-td>
+                    {{ $a->unit?->nama ?? '-' }}
+                    @if ($a->unit && !$a->unit->is_active)
+                        <x-badge class="ml-1">Unit nonaktif</x-badge>
+                    @endif
+                </x-td>
+                <x-td>
+                    <div class="flex flex-wrap gap-1">
+                        <x-badge :variant="$a->is_active ? 'success' : 'neutral'">{{ $a->is_active ? 'Aktif' : 'Nonaktif' }}</x-badge>
+                        @if ($a->must_change_password)
+                            <x-badge variant="warning">Belum ganti password</x-badge>
+                        @endif
+                    </div>
+                </x-td>
+                <x-td class="whitespace-nowrap">
+                    <div class="flex flex-wrap items-center justify-end gap-1">
+                        <x-btn :href="route('admin-unit.edit', $a)" variant="ghost" size="sm">Ubah</x-btn>
 
-                                <form method="POST" action="{{ route('admin-unit.reset', $a) }}" class="ml-3 inline"
-                                      onsubmit="return confirm(@js('Reset password ' . $a->name . '? Password lama tidak berlaku lagi dan sesi login akun ini diakhiri.'))">
-                                    @csrf
-                                    <button type="submit" class="font-medium text-slate-600 hover:text-slate-900">Reset password</button>
-                                </form>
+                        <x-action-form :action="route('admin-unit.reset', $a)" confirm-title="Reset password?" :confirm-message="'Password lama ' .
+                            $a->name .
+                            ' tidak berlaku lagi dan sesi login akun ini diakhiri. Password sementara yang baru ditampilkan satu kali.'"
+                            confirm-label="Reset password">
+                            <x-btn type="submit" size="sm" variant="ghost">Reset password</x-btn>
+                        </x-action-form>
 
-                                <form method="POST" action="{{ route('admin-unit.toggle', $a) }}" class="ml-3 inline"
-                                      onsubmit="return confirm(@js(($a->is_active ? 'Nonaktifkan' : 'Aktifkan') . ' akun ' . $a->name . '?'))">
-                                    @csrf
-                                    @method('PATCH')
-                                    <button type="submit" class="font-medium {{ $a->is_active ? 'text-amber-600 hover:text-amber-800' : 'text-green-600 hover:text-green-800' }}">
-                                        {{ $a->is_active ? 'Nonaktifkan' : 'Aktifkan' }}
-                                    </button>
-                                </form>
+                        <x-action-form method="PATCH" :action="route('admin-unit.toggle', $a)" :confirm-title="$a->is_active ? 'Nonaktifkan akun?' : 'Aktifkan akun?'" :confirm-message="$a->is_active
+                            ? 'Akun ' . $a->name . ' tidak akan bisa login sampai diaktifkan kembali.'
+                            : 'Akun ' . $a->name . ' akan bisa login kembali.'"
+                            :confirm-label="$a->is_active ? 'Nonaktifkan' : 'Aktifkan'">
+                            <x-btn type="submit" size="sm" :variant="$a->is_active ? 'ghost-warning' : 'ghost-success'">
+                                {{ $a->is_active ? 'Nonaktifkan' : 'Aktifkan' }}
+                            </x-btn>
+                        </x-action-form>
 
-                                <form method="POST" action="{{ route('admin-unit.destroy', $a) }}" class="ml-3 inline"
-                                      onsubmit="const v = prompt(@js('HAPUS PERMANEN akun ' . $a->name . '. Tindakan ini tidak bisa dibatalkan. Ketik username (' . $a->username . ') untuk melanjutkan:')); if (v === null) { return false; } this.konfirmasi.value = v;">
-                                    @csrf
-                                    @method('DELETE')
-                                    <input type="hidden" name="konfirmasi" value="">
-                                    <button type="submit" class="font-medium text-red-600 hover:text-red-800">Hapus</button>
-                                </form>
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="6" class="px-5 py-10 text-center text-slate-500">
-                                Belum ada akun Admin Unit. Klik "Tambah akun" untuk membuat yang pertama.
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-    </div>
+                        <x-action-form method="DELETE" :action="route('admin-unit.destroy', $a)" confirm-title="Hapus akun permanen?"
+                            :confirm-message="'Akun ' .
+                                $a->name .
+                                ' dihapus permanen dan tidak bisa dikembalikan. Akun yang sudah memiliki riwayat data tidak bisa dihapus, dan sebaiknya cukup dinonaktifkan.'" confirm-label="Hapus permanen" :danger="true" :type-to-confirm="$a->username">
+                            <x-btn type="submit" size="sm" variant="ghost-danger">Hapus</x-btn>
+                        </x-action-form>
+                    </div>
+                </x-td>
+            </tr>
+        @empty
+            <x-empty-row :cols="6">Belum ada akun Admin Unit. Klik "Tambah akun" untuk membuat yang
+                pertama.</x-empty-row>
+        @endforelse
+    </x-data-table>
 </x-app-layout>
