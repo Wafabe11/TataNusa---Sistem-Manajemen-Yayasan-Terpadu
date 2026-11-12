@@ -4,16 +4,19 @@
     'confirmTitle' => null,
     'confirmMessage' => null,
     'confirmLabel' => 'Lanjutkan',
+    'confirmField' => null,
     'danger' => false,
     'typeToConfirm' => null,
+    'block' => false,
 ])
 
-<form method="POST" action="{{ $action }}" {{ $attributes->class('inline') }}
+<form method="POST" action="{{ $action }}" {{ $attributes->class(['inline' => !$block]) }}
     @if ($confirmTitle) data-confirm
           data-confirm-title="{{ $confirmTitle }}"
           data-confirm-message="{{ $confirmMessage }}"
           data-confirm-label="{{ $confirmLabel }}"
-          @if ($danger) data-confirm-danger="1" @endif
+          @if ($confirmField) data-confirm-field="{{ $confirmField }}" @endif
+    @if ($danger) data-confirm-danger="1" @endif
     @if ($typeToConfirm) data-confirm-type="{{ $typeToConfirm }}" @endif @endif>
     @csrf
     @if (strtoupper($method) !== 'POST')

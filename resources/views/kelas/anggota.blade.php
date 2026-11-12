@@ -1,204 +1,216 @@
 @php
     $readOnly = auth()->user()->isUnitReadOnly();
     $ta = $kelas->tahunAjaran;
-    $tgl = fn ($d) => \Carbon\Carbon::parse($d)->translatedFormat('d M Y');
+    $tgl = fn($d) => \Carbon\Carbon::parse($d)->translatedFormat('d M Y');
 @endphp
 
 <x-app-layout>
     <x-slot name="header">Anggota Kelas {{ $kelas->nama }}</x-slot>
 
-    @if (session('status'))
-        <div role="status" class="mb-4 rounded-xl bg-green-50 px-4 py-3 text-sm text-green-700">{{ session('status') }}</div>
-    @endif
-
-    @if (session('error'))
-        <div role="alert" class="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{{ session('error') }}</div>
-    @endif
+    <x-flash />
 
     @if ($errors->any())
-        <div role="alert" class="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{{ $errors->first() }}</div>
+        <x-alert variant="danger" class="mb-4">{{ $errors->first() }}</x-alert>
     @endif
 
-    <a href="{{ route('kelas.index', ['ta' => $kelas->tahun_ajaran_id]) }}" class="text-sm font-medium text-indigo-600 hover:text-indigo-800">&larr; Kembali ke daftar kelas</a>
+    <a href="{{ route('kelas.index', ['ta' => $kelas->tahun_ajaran_id]) }}"
+        class="inline-flex min-h-[44px] items-center gap-1 text-sm font-medium text-primary-800 hover:underline">
+        <x-heroicon-o-arrow-left class="h-4 w-4" /> Kembali ke daftar kelas
+    </a>
 
-    <dl class="mb-6 mt-4 grid gap-4 rounded-xl border border-slate-200 bg-white p-5 text-sm shadow-sm sm:grid-cols-4">
-        <div><dt class="text-slate-500">Tahun ajaran</dt><dd class="font-medium text-slate-900">{{ $ta->nama }}</dd></div>
-        <div><dt class="text-slate-500">Tingkat</dt><dd class="font-medium text-slate-900">{{ $kelas->tingkat }}</dd></div>
-        <div><dt class="text-slate-500">Wali kelas</dt><dd class="font-medium text-slate-900">{{ $kelas->waliKelas?->nama_lengkap ?? '-' }}</dd></div>
-        <div><dt class="text-slate-500">Anggota saat ini</dt><dd class="font-medium text-slate-900">{{ $anggota->count() }}</dd></div>
-    </dl>
+    <x-card class="mb-6 mt-2">
+        <dl class="grid gap-4 text-sm sm:grid-cols-4">
+            <div>
+                <dt class="text-ink-soft">Tahun ajaran</dt>
+                <dd class="font-medium text-ink">{{ $ta->nama }}</dd>
+            </div>
+            <div>
+                <dt class="text-ink-soft">Tingkat</dt>
+                <dd class="font-medium text-ink">{{ $kelas->tingkat }}</dd>
+            </div>
+            <div>
+                <dt class="text-ink-soft">Wali kelas</dt>
+                <dd class="font-medium text-ink">{{ $kelas->waliKelas?->nama_lengkap ?? '-' }}</dd>
+            </div>
+            <div>
+                <dt class="text-ink-soft">Anggota saat ini</dt>
+                <dd class="font-medium text-ink">{{ $anggota->count() }}</dd>
+            </div>
+        </dl>
+    </x-card>
 
-    {{-- Anggota saat ini --}}
-    <div class="mb-6 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div class="border-b border-slate-200 px-5 py-4"><h2 class="font-semibold text-slate-900">Anggota saat ini</h2></div>
-        <div class="overflow-x-auto">
-            <table class="min-w-full text-sm">
-                <thead class="bg-slate-50 text-left text-slate-500">
-                    <tr>
-                        <th class="px-5 py-3 font-medium">No</th>
-                        <th class="px-5 py-3 font-medium">NIS / NIM</th>
-                        <th class="px-5 py-3 font-medium">Nama</th>
-                        <th class="px-5 py-3 font-medium">L/P</th>
-                        <th class="px-5 py-3 font-medium">Sejak</th>
-                        @unless ($readOnly)
-                            <th class="px-5 py-3 text-right font-medium">Aksi</th>
+    <section aria-labelledby="judul-anggota" class="mb-6">
+        <h2 id="judul-anggota" class="mb-3 text-base font-semibold text-ink">Anggota saat ini</h2>
+
+        <x-data-table caption="Anggota kelas saat ini">
+            <x-slot name="head">
+                <x-th>No</x-th>
+                <x-th>NIS / NIM</x-th>
+                <x-th>Nama</x-th>
+                <x-th>L/P</x-th>
+                <x-th>Sejak</x-th>
+                @unless ($readOnly)
+                    <x-th right>Aksi</x-th>
+                @endunless
+            </x-slot>
+
+            @forelse ($anggota as $s)
+                @php
+                    $mulaiMasuk = \Carbon\Carbon::parse($s->pivot->tanggal_mulai);
+                    $defAkhir = \Carbon\Carbon::today()
+                        ->max($mulaiMasuk)
+                        ->min($ta->tanggal_selesai->copy())
+                        ->toDateString();
+                    $bisaBatal = \Carbon\Carbon::parse($s->pivot->created_at)->isToday();
+                @endphp
+                <tr class="{{ $s->is_active ? '' : 'bg-canvas text-ink-soft' }}">
+                    <x-td>{{ $loop->iteration }}</x-td>
+                    <x-td class="font-mono">{{ $s->nis_nim }}</x-td>
+                    <x-td class="font-medium {{ $s->is_active ? 'text-ink' : '' }}">
+                        {{ $s->nama_lengkap }}
+                        @unless ($s->is_active)
+                            <x-badge class="ml-1">nonaktif</x-badge>
                         @endunless
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100">
-                    @forelse ($anggota as $s)
-                        @php
-                            $defAkhir = \Carbon\Carbon::today()
-                                ->max(\Carbon\Carbon::parse($s->pivot->tanggal_mulai))
-                                ->min($ta->tanggal_selesai->copy())
-                                ->toDateString();
-                            $bisaBatal = \Carbon\Carbon::parse($s->pivot->created_at)->isToday();
-                        @endphp
-                        <tr class="{{ $s->is_active ? '' : 'bg-slate-50 text-slate-400' }}">
-                            <td class="px-5 py-3">{{ $loop->iteration }}</td>
-                            <td class="px-5 py-3 font-mono">{{ $s->nis_nim }}</td>
-                            <td class="px-5 py-3 font-medium {{ $s->is_active ? 'text-slate-900' : '' }}">
-                                {{ $s->nama_lengkap }}
-                                @unless ($s->is_active)
-                                    <span class="ml-1 rounded-full bg-slate-200 px-2 py-0.5 text-xs text-slate-600">nonaktif</span>
-                                @endunless
-                            </td>
-                            <td class="px-5 py-3">{{ $s->jenis_kelamin }}</td>
-                            <td class="whitespace-nowrap px-5 py-3">{{ $tgl($s->pivot->tanggal_mulai) }}</td>
-                            @unless ($readOnly)
-                                <td class="whitespace-nowrap px-5 py-3 text-right">
-                                    <form method="POST" action="{{ route('kelas.anggota.akhiri', [$kelas, $s->pivot->id]) }}" class="inline-flex items-center gap-2"
-                                          onsubmit="return confirm(@js('Keluarkan ' . $s->nama_lengkap . ' dari kelas ' . $kelas->nama . ' dengan hari terakhir sesuai tanggal yang dipilih?'))">
-                                        @csrf
-                                        @method('PATCH')
-                                        <input type="date" name="tanggal_berakhir" value="{{ $defAkhir }}"
-                                               min="{{ \Carbon\Carbon::parse($s->pivot->tanggal_mulai)->toDateString() }}"
-                                               max="{{ $ta->tanggal_selesai->toDateString() }}"
-                                               title="Hari terakhir siswa tercatat di kelas ini"
-                                               class="rounded-lg border-slate-300 py-1 text-xs shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-                                        <button type="submit" class="font-medium text-red-600 hover:text-red-800">Keluarkan</button>
-                                    </form>
+                    </x-td>
+                    <x-td>{{ $s->jenis_kelamin }}</x-td>
+                    <x-td class="whitespace-nowrap">{{ $tgl($s->pivot->tanggal_mulai) }}</x-td>
+                    @unless ($readOnly)
+                        <x-td>
+                            <div class="flex flex-wrap items-center justify-end gap-2">
+                                <x-action-form method="PATCH" :block="true" :action="route('kelas.anggota.akhiri', [$kelas, $s->pivot->id])"
+                                    confirm-title="Keluarkan dari kelas?" :confirm-message="'Keluarkan ' .
+                                        $s->nama_lengkap .
+                                        ' dari kelas ' .
+                                        $kelas->nama .
+                                        ' dengan hari terakhir {nilai}? Riwayat keanggotaan tetap tersimpan.'" confirm-label="Keluarkan"
+                                    confirm-field="tanggal_berakhir" class="flex flex-wrap items-center gap-2">
+                                    <label class="flex items-center gap-2 text-xs text-ink-soft">
+                                        Hari terakhir
+                                        <input type="date" name="tanggal_berakhir" value="{{ $defAkhir }}" required
+                                            min="{{ $mulaiMasuk->toDateString() }}"
+                                            max="{{ $ta->tanggal_selesai->toDateString() }}"
+                                            class="rounded-xl border-primary-500 bg-white py-1.5 text-xs text-ink focus:border-primary-700 focus:ring-1 focus:ring-primary-700">
+                                    </label>
+                                    <x-btn type="submit" size="sm" variant="ghost-danger">Keluarkan</x-btn>
+                                </x-action-form>
 
-                                    @if ($bisaBatal)
-                                        <form method="POST" action="{{ route('kelas.anggota.batal', [$kelas, $s->pivot->id]) }}" class="ml-3 inline"
-                                              onsubmit="return confirm(@js('Batalkan entri ' . $s->nama_lengkap . '? Entri dihapus tanpa riwayat. Hanya untuk salah input.'))">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="font-medium text-slate-500 hover:text-slate-700">Batalkan</button>
-                                        </form>
-                                    @endif
-                                </td>
-                            @endunless
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="{{ $readOnly ? 5 : 6 }}" class="px-5 py-8 text-center text-slate-500">Belum ada anggota di kelas ini.</td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
+                                @if ($bisaBatal)
+                                    <x-action-form method="DELETE" :action="route('kelas.anggota.batal', [$kelas, $s->pivot->id])" confirm-title="Batalkan entri?"
+                                        :confirm-message="'Entri ' .
+                                            $s->nama_lengkap .
+                                            ' dihapus tanpa riwayat. Hanya untuk salah input.'" confirm-label="Batalkan entri" :danger="true">
+                                        <x-btn type="submit" size="sm" variant="ghost">Batalkan</x-btn>
+                                    </x-action-form>
+                                @endif
+                            </div>
+                        </x-td>
+                    @endunless
+                </tr>
+            @empty
+                <x-empty-row :cols="$readOnly ? 5 : 6">Belum ada anggota di kelas ini.</x-empty-row>
+            @endforelse
+        </x-data-table>
+
         @unless ($readOnly)
-            <p class="border-t border-slate-100 bg-slate-50 px-5 py-3 text-xs text-slate-500">
+            <p class="mt-3 text-xs text-ink-soft">
                 Tanggal di kolom Aksi adalah <strong>hari terakhir</strong> siswa tercatat di kelas ini.
-                Untuk pindah kelas: keluarkan dari kelas lama, lalu tambahkan ke kelas baru dengan tanggal mulai sehari setelahnya.
+                Untuk pindah kelas: keluarkan dari kelas lama, lalu tambahkan ke kelas baru dengan tanggal mulai sehari
+                setelahnya.
                 "Batalkan" hanya muncul pada hari entri dibuat, untuk salah input.
             </p>
         @endunless
-    </div>
+    </section>
 
-    {{-- Riwayat --}}
     @if ($riwayat->isNotEmpty())
-        <div class="mb-6 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-            <div class="border-b border-slate-200 px-5 py-4">
-                <h2 class="font-semibold text-slate-900">Riwayat anggota</h2>
-                <p class="mt-1 text-xs text-slate-500">Siswa yang sudah keluar dari kelas ini. Tetap tersimpan agar rekap kelas pada periode lalu tetap benar.</p>
-            </div>
-            <div class="overflow-x-auto">
-                <table class="min-w-full text-sm">
-                    <thead class="bg-slate-50 text-left text-slate-500">
-                        <tr>
-                            <th class="px-5 py-3 font-medium">NIS / NIM</th>
-                            <th class="px-5 py-3 font-medium">Nama</th>
-                            <th class="px-5 py-3 font-medium">Mulai</th>
-                            <th class="px-5 py-3 font-medium">Hari terakhir</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-100 text-slate-600">
-                        @foreach ($riwayat as $s)
-                            <tr>
-                                <td class="px-5 py-3 font-mono">{{ $s->nis_nim }}</td>
-                                <td class="px-5 py-3">{{ $s->nama_lengkap }}</td>
-                                <td class="whitespace-nowrap px-5 py-3">{{ $tgl($s->pivot->tanggal_mulai) }}</td>
-                                <td class="whitespace-nowrap px-5 py-3">{{ $tgl($s->pivot->tanggal_berakhir) }}</td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
-        </div>
+        <section aria-labelledby="judul-riwayat" class="mb-6">
+            <h2 id="judul-riwayat" class="text-base font-semibold text-ink">Riwayat anggota</h2>
+            <p class="mb-3 mt-1 text-xs text-ink-soft">Siswa yang sudah keluar dari kelas ini. Tetap tersimpan agar
+                rekap kelas pada periode lalu tetap benar.</p>
+
+            <x-data-table caption="Riwayat anggota kelas">
+                <x-slot name="head">
+                    <x-th>NIS / NIM</x-th>
+                    <x-th>Nama</x-th>
+                    <x-th>Mulai</x-th>
+                    <x-th>Hari terakhir</x-th>
+                </x-slot>
+
+                @foreach ($riwayat as $s)
+                    <tr>
+                        <x-td class="font-mono">{{ $s->nis_nim }}</x-td>
+                        <x-td>{{ $s->nama_lengkap }}</x-td>
+                        <x-td class="whitespace-nowrap">{{ $tgl($s->pivot->tanggal_mulai) }}</x-td>
+                        <x-td class="whitespace-nowrap">{{ $tgl($s->pivot->tanggal_berakhir) }}</x-td>
+                    </tr>
+                @endforeach
+            </x-data-table>
+        </section>
     @endif
 
-    {{-- Tambah anggota --}}
     @unless ($readOnly)
-        <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-            <div class="border-b border-slate-200 px-5 py-4">
-                <h2 class="font-semibold text-slate-900">Tambah anggota</h2>
-                <p class="mt-1 text-xs text-slate-500">Hanya siswa aktif yang belum menjadi anggota kelas mana pun di tahun ajaran {{ $ta->nama }}.</p>
-            </div>
+        <section aria-labelledby="judul-tambah">
+            <h2 id="judul-tambah" class="text-base font-semibold text-ink">Tambah anggota</h2>
+            <p class="mb-3 mt-1 text-xs text-ink-soft">Hanya siswa aktif yang belum menjadi anggota kelas mana pun di tahun
+                ajaran {{ $ta->nama }}.</p>
 
-            @if (! $kelas->is_active)
-                <p class="px-5 py-6 text-sm text-amber-700">Kelas ini nonaktif dan tidak bisa menerima anggota baru.</p>
+            @if (!$kelas->is_active)
+                <x-alert>Kelas ini nonaktif dan tidak bisa menerima anggota baru.</x-alert>
             @elseif ($kandidat->isEmpty())
-                <p class="px-5 py-6 text-sm text-slate-500">
+                <x-alert variant="info">
                     Tidak ada siswa yang tersedia. Tambahkan siswa baru di menu
-                    <a href="{{ route('siswa.create') }}" class="font-medium text-indigo-600 underline">Siswa</a>,
+                    <a href="{{ route('siswa.create') }}" class="font-semibold underline">Siswa</a>,
                     atau keluarkan siswa dari kelas lain terlebih dahulu.
-                </p>
+                </x-alert>
             @else
-                <form method="POST" action="{{ route('kelas.anggota.store', $kelas) }}"
-                      x-data="{ q: '', cocok(t) { return this.q === '' || t.includes(this.q.toLowerCase()); } }" class="p-5">
+                <form method="POST" action="{{ route('kelas.anggota.store', $kelas) }}" x-data="{ q: '', cocok(t) { return this.q === '' || t.includes(this.q.toLowerCase()); } }">
                     @csrf
 
-                    <div class="mb-4">
-                        <label for="tanggal_mulai" class="block text-sm font-medium text-slate-700">Tanggal mulai</label>
-                        <input id="tanggal_mulai" name="tanggal_mulai" type="date" required
-                               value="{{ old('tanggal_mulai', $defaultMulai) }}"
-                               min="{{ $ta->tanggal_mulai->toDateString() }}" max="{{ $ta->tanggal_selesai->toDateString() }}"
-                               class="mt-1.5 rounded-lg border-slate-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-                        <p class="mt-1 text-xs text-slate-500">Hari pertama siswa tercatat di kelas ini. Harus di dalam rentang tahun ajaran.</p>
-                    </div>
+                    <x-card>
+                        <x-field name="tanggal_mulai" label="Tanggal mulai"
+                            hint="Hari pertama siswa tercatat di kelas ini. Harus di dalam rentang tahun ajaran.">
+                            <x-input name="tanggal_mulai" type="date" :value="$defaultMulai" required
+                                min="{{ $ta->tanggal_mulai->toDateString() }}"
+                                max="{{ $ta->tanggal_selesai->toDateString() }}" class="sm:w-56" />
+                        </x-field>
 
-                    <div class="mb-3 flex flex-wrap items-center gap-3">
-                        <input type="search" x-model="q" placeholder="Cari nama atau NIS/NIM"
-                               class="w-64 rounded-lg border-slate-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-                        <button type="button"
-                                @click="$root.querySelectorAll('[data-row]').forEach(r => { if (r.style.display !== 'none') r.querySelector('input[type=checkbox]').checked = true })"
-                                class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Pilih semua yang tampil</button>
-                        <button type="button"
-                                @click="$root.querySelectorAll('input[type=checkbox]').forEach(c => c.checked = false)"
-                                class="text-sm font-medium text-slate-500 hover:text-slate-700">Kosongkan pilihan</button>
-                    </div>
+                        <div class="mb-3 mt-5 flex flex-wrap items-center gap-2">
+                            <div class="w-full sm:w-72">
+                                <label for="cari-siswa" class="sr-only">Cari siswa</label>
+                                <input id="cari-siswa" type="search" x-model="q" placeholder="Cari nama atau NIS/NIM"
+                                    class="block w-full rounded-xl border-primary-500 bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-muted focus:border-primary-700 focus:ring-1 focus:ring-primary-700">
+                            </div>
+                            <x-btn type="button" variant="secondary"
+                                @click="$root.querySelectorAll('[data-row]').forEach(r => { if (r.style.display !== 'none') r.querySelector('input[type=checkbox]').checked = true })">
+                                Pilih semua yang tampil
+                            </x-btn>
+                            <x-btn type="button" variant="ghost"
+                                @click="$root.querySelectorAll('input[type=checkbox]').forEach(c => c.checked = false)">
+                                Kosongkan pilihan
+                            </x-btn>
+                        </div>
 
-                    <div class="max-h-96 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200">
-                        @foreach ($kandidat as $s)
-                            <label data-row data-teks="{{ \Illuminate\Support\Str::lower($s->nama_lengkap . ' ' . $s->nis_nim) }}"
-                                   x-show="cocok($el.dataset.teks)"
-                                   class="flex cursor-pointer items-center gap-3 px-4 py-2.5 text-sm hover:bg-slate-50">
-                                <input type="checkbox" name="siswa_id[]" value="{{ $s->id }}"
-                                       class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
-                                <span class="font-medium text-slate-900">{{ $s->nama_lengkap }}</span>
-                                <span class="font-mono text-xs text-slate-500">{{ $s->nis_nim }}</span>
-                                <span class="ml-auto text-xs text-slate-400">{{ $s->jenis_kelamin }}</span>
-                            </label>
-                        @endforeach
-                    </div>
+                        <fieldset>
+                            <legend class="sr-only">Pilih siswa yang akan ditambahkan</legend>
+                            <div class="max-h-96 divide-y divide-line overflow-y-auto rounded-xl border border-line">
+                                @foreach ($kandidat as $s)
+                                    <label data-row
+                                        data-teks="{{ \Illuminate\Support\Str::lower($s->nama_lengkap . ' ' . $s->nis_nim) }}"
+                                        x-show="cocok($el.dataset.teks)"
+                                        class="flex min-h-[44px] cursor-pointer items-center gap-3 px-4 py-2 text-sm hover:bg-primary-50">
+                                        <input type="checkbox" name="siswa_id[]" value="{{ $s->id }}"
+                                            class="h-4 w-4 rounded border-primary-500 text-primary-800 focus:ring-primary-700">
+                                        <span class="font-medium text-ink">{{ $s->nama_lengkap }}</span>
+                                        <span class="font-mono text-xs text-ink-soft">{{ $s->nis_nim }}</span>
+                                        <span class="ml-auto text-xs text-ink-soft">{{ $s->jenis_kelamin }}</span>
+                                    </label>
+                                @endforeach
+                            </div>
+                        </fieldset>
 
-                    <button type="submit" class="mt-4 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700">
-                        Tambahkan yang dipilih
-                    </button>
+                        <x-btn type="submit" class="mt-4">Tambahkan yang dipilih</x-btn>
+                    </x-card>
                 </form>
             @endif
-        </div>
+        </section>
     @endunless
 </x-app-layout>

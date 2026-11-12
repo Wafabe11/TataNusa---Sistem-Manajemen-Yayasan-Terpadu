@@ -17,7 +17,13 @@
         this.form = f;
         this.pemicu = document.activeElement;
         this.judul = f.dataset.confirmTitle || 'Konfirmasi';
-        this.pesan = f.dataset.confirmMessage || '';
+        let pesan = f.dataset.confirmMessage || '';
+        const kolom = f.dataset.confirmField ? f.elements[f.dataset.confirmField] : null;
+        if (kolom) {
+            const nilai = kolom.selectedOptions ? (kolom.selectedOptions[0] ? kolom.selectedOptions[0].text.trim() : '') : kolom.value;
+            pesan = pesan.split('{nilai}').join(nilai);
+        }
+        this.pesan = pesan;
         this.label = f.dataset.confirmLabel || 'Lanjutkan';
         this.bahaya = f.dataset.confirmDanger === '1';
         this.ketik = f.dataset.confirmType || '';
@@ -42,9 +48,13 @@
         if (!el.length) { return; }
         const awal = el[0];
         const akhir = el[el.length - 1];
-        if (e.shiftKey && document.activeElement === awal) { e.preventDefault();
-            akhir.focus(); } else if (!e.shiftKey && document.activeElement === akhir) { e.preventDefault();
-            awal.focus(); }
+        if (e.shiftKey && document.activeElement === awal) {
+            e.preventDefault();
+            akhir.focus();
+        } else if (!e.shiftKey && document.activeElement === akhir) {
+            e.preventDefault();
+            awal.focus();
+        }
     }
 }" @submit.window="tangani($event)" @keydown.escape.window="tutup()">
 

@@ -3,165 +3,162 @@
 <x-app-layout>
     <x-slot name="header">Kelas</x-slot>
 
-    @if (session('status'))
-        <div role="status" class="mb-4 rounded-xl bg-green-50 px-4 py-3 text-sm text-green-700">{{ session('status') }}</div>
-    @endif
+    <x-slot name="actions">
+        @if (!$readOnly && $dipilih)
+            <x-btn :href="route('kelas.create', ['ta' => $dipilih->id])">
+                <x-heroicon-o-plus class="h-4 w-4" /> Tambah kelas
+            </x-btn>
+        @endif
+    </x-slot>
 
-    @if (session('error'))
-        <div role="alert" class="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{{ session('error') }}</div>
-    @endif
+    <x-flash />
 
     @if ($errors->any())
-        <div role="alert" class="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{{ $errors->first() }}</div>
+        <x-alert variant="danger" class="mb-4">{{ $errors->first() }}</x-alert>
     @endif
 
     @if ($tahunAjarans->isEmpty())
-        <div class="rounded-xl border border-amber-300 bg-amber-50 p-5 text-sm text-amber-800">
+        <x-alert>
             Belum ada tahun ajaran di unit ini. Kelas selalu terikat pada satu tahun ajaran, jadi buat dulu di menu
             <a href="{{ route('tahun-ajaran.index') }}" class="font-semibold underline">Tahun Ajaran</a>.
-        </div>
+        </x-alert>
     @else
-        <p class="mb-4 text-sm text-slate-500">Unit: <span class="font-medium text-slate-700">{{ $unit?->nama ?? '-' }}</span></p>
+        <p class="mb-4 text-sm text-ink-soft">Unit: <span class="font-medium text-ink">{{ $unit?->nama ?? '-' }}</span>
+        </p>
 
-        <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <form method="GET" action="{{ route('kelas.index') }}">
-                <select name="ta" onchange="this.form.submit()"
-                        class="rounded-lg border-slate-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+        <form method="GET" action="{{ route('kelas.index') }}" class="mb-4 flex flex-wrap items-center gap-2">
+            <div class="w-full sm:w-72">
+                <label for="ta" class="sr-only">Tahun ajaran</label>
+                <x-select name="ta">
                     @foreach ($tahunAjarans as $t)
                         <option value="{{ $t->id }}" @selected($dipilih->id === $t->id)>
                             {{ $t->nama }}{{ $t->is_active ? ' (aktif)' : ' (arsip)' }}
                         </option>
                     @endforeach
-                </select>
-            </form>
-
-            @unless ($readOnly)
-                <a href="{{ route('kelas.create', ['ta' => $dipilih->id]) }}"
-                   class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">
-                    <x-heroicon-o-plus class="h-4 w-4" /> Tambah kelas
-                </a>
-            @endunless
-        </div>
+                </x-select>
+            </div>
+            <x-btn type="submit" variant="secondary">Terapkan</x-btn>
+        </form>
 
         @unless ($readOnly)
             @php
-                $sumberList = $tahunAjarans->where('id', '!=', $dipilih->id)
-                    ->filter(fn ($t) => ($jumlahKelas[$t->id] ?? 0) > 0);
+                $sumberList = $tahunAjarans
+                    ->where('id', '!=', $dipilih->id)
+                    ->filter(fn($t) => ($jumlahKelas[$t->id] ?? 0) > 0);
                 $kelasTujuan = $jumlahKelas[$dipilih->id] ?? 0;
             @endphp
 
             @if ($sumberList->isNotEmpty())
-                <details class="mb-4 rounded-xl border border-slate-200 bg-white shadow-sm" @if ($kelasTujuan === 0) open @endif>
-                    <summary class="cursor-pointer px-5 py-3 text-sm font-semibold text-slate-900">
+                <details class="mb-4 rounded-2xl border border-line bg-white shadow-card"
+                    @if ($kelasTujuan === 0) open @endif>
+                    <summary class="flex min-h-[44px] cursor-pointer items-center px-5 py-3 text-sm font-semibold text-ink">
                         Salin kelas dari tahun ajaran lain ke {{ $dipilih->nama }}
                     </summary>
 
-                    <form method="POST" action="{{ route('kelas.salin') }}" class="border-t border-slate-100 p-5"
-                          onsubmit="return confirm('Salin kelas aktif beserta anggota saat ini dari ' + this.sumber.selectedOptions[0].text + ' ke ' + @js($dipilih->nama) + '?')">
-                        @csrf
-                        <input type="hidden" name="target" value="{{ $dipilih->id }}">
+                    <div class="border-t border-line p-5">
+                        <x-action-form :block="true" :action="route('kelas.salin')" confirm-title="Salin kelas?" :confirm-message="'Salin kelas aktif beserta anggota saat ini dari {nilai} ke ' .
+                            $dipilih->nama .
+                            '? Kelas yang namanya sama dilewati, dan data di tahun ajaran sumber tidak diubah.'"
+                            confirm-label="Salin kelas" confirm-field="sumber">
+                            <input type="hidden" name="target" value="{{ $dipilih->id }}">
 
-                        <label for="sumber" class="block text-sm font-medium text-slate-700">Salin dari</label>
-                        <select id="sumber" name="sumber" required
-                                class="mt-1.5 block w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:w-96">
-                            @foreach ($sumberList as $t)
-                                <option value="{{ $t->id }}">
-                                    {{ $t->nama }}{{ $t->is_active ? ' (aktif)' : ' (arsip)' }} - {{ $jumlahKelas[$t->id] }} kelas aktif
-                                </option>
-                            @endforeach
-                        </select>
+                            <x-field name="sumber" label="Salin dari">
+                                <x-select name="sumber" required class="sm:w-96">
+                                    @foreach ($sumberList as $t)
+                                        <option value="{{ $t->id }}">
+                                            {{ $t->nama }}{{ $t->is_active ? ' (aktif)' : ' (arsip)' }},
+                                            {{ $jumlahKelas[$t->id] }} kelas aktif
+                                        </option>
+                                    @endforeach
+                                </x-select>
+                            </x-field>
 
-                        @if ($kelasTujuan > 0)
-                            <p class="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                                {{ $dipilih->nama }} sudah memiliki {{ $kelasTujuan }} kelas aktif. Kelas yang namanya sama akan dilewati, bukan ditimpa.
-                            </p>
-                        @endif
+                            @if ($kelasTujuan > 0)
+                                <x-alert class="mt-3">
+                                    {{ $dipilih->nama }} sudah memiliki {{ $kelasTujuan }} kelas aktif. Kelas yang
+                                    namanya sama akan dilewati, bukan ditimpa.
+                                </x-alert>
+                            @endif
 
-                        <ul class="mt-3 list-inside list-disc space-y-1 text-xs text-slate-500">
-                            <li>Yang disalin: kelas aktif (nama, tingkat, wali kelas jika masih guru aktif) dan anggota yang saat ini masih tercatat.</li>
-                            <li>Tanggal mulai anggota di kelas baru adalah awal tahun ajaran {{ $dipilih->nama }}.</li>
-                            <li>Siswa nonaktif, kelas nonaktif, dan riwayat anggota tidak ikut. Nonaktifkan siswa yang sudah lulus sebelum menyalin.</li>
-                            <li>Data di tahun ajaran sumber tidak diubah. Setelah menyalin, sesuaikan nama dan tingkat kelas untuk kenaikan kelas.</li>
-                        </ul>
+                            <ul class="mt-3 list-inside list-disc space-y-1 text-xs text-ink-soft">
+                                <li>Yang disalin: kelas aktif (nama, tingkat, wali kelas jika masih guru aktif) dan anggota
+                                    yang saat ini masih tercatat.</li>
+                                <li>Tanggal mulai anggota di kelas baru adalah awal tahun ajaran {{ $dipilih->nama }}.</li>
+                                <li>Siswa nonaktif, kelas nonaktif, dan riwayat anggota tidak ikut. Nonaktifkan siswa yang
+                                    sudah lulus sebelum menyalin.</li>
+                                <li>Data di tahun ajaran sumber tidak diubah. Setelah menyalin, sesuaikan nama dan tingkat
+                                    kelas untuk kenaikan kelas.</li>
+                            </ul>
 
-                        <button type="submit" class="mt-4 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700">
-                            Salin ke {{ $dipilih->nama }}
-                        </button>
-                    </form>
+                            <x-btn type="submit" class="mt-4">Salin ke {{ $dipilih->nama }}</x-btn>
+                        </x-action-form>
+                    </div>
                 </details>
             @endif
         @endunless
 
-        <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-            <div class="overflow-x-auto">
-                <table class="min-w-full text-sm">
-                    <thead class="bg-slate-50 text-left text-slate-500">
-                        <tr>
-                            <th class="px-5 py-3 font-medium">Nama kelas</th>
-                            <th class="px-5 py-3 font-medium">Tingkat</th>
-                            <th class="px-5 py-3 font-medium">Wali kelas</th>
-                            <th class="px-5 py-3 font-medium">Siswa</th>
-                            <th class="px-5 py-3 font-medium">Status</th>
-                            @unless ($readOnly)
-                                <th class="px-5 py-3 text-right font-medium">Aksi</th>
-                            @endunless
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-100">
-                        @forelse ($items as $k)
-                            <tr class="{{ $k->is_active ? '' : 'bg-slate-50 text-slate-400' }}">
-                                <td class="px-5 py-3 font-medium {{ $k->is_active ? 'text-slate-900' : '' }}">{{ $k->nama }}</td>
-                                <td class="px-5 py-3">{{ $k->tingkat }}</td>
-                                <td class="px-5 py-3">{{ $k->waliKelas?->nama_lengkap ?? '-' }}</td>
-                                <td class="px-5 py-3">
-                                    <a href="{{ route('kelas.anggota', $k) }}" class="font-medium text-indigo-600 hover:text-indigo-800">
-                                        {{ $k->siswa_count }} siswa
-                                    </a>
-                                </td>
-                                <td class="px-5 py-3">
-                                    @if ($k->is_active)
-                                        <span class="rounded-full bg-green-100 px-2.5 py-1 text-xs font-medium text-green-700">Aktif</span>
-                                    @else
-                                        <span class="rounded-full bg-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600">Nonaktif</span>
-                                    @endif
-                                </td>
-                                @unless ($readOnly)
-                                    <td class="whitespace-nowrap px-5 py-3 text-right">
-                                        <a href="{{ route('kelas.edit', $k) }}" class="font-medium text-indigo-600 hover:text-indigo-800">Ubah</a>
+        <x-data-table caption="Daftar kelas">
+            <x-slot name="head">
+                <x-th>Nama kelas</x-th>
+                <x-th>Tingkat</x-th>
+                <x-th>Wali kelas</x-th>
+                <x-th>Siswa</x-th>
+                <x-th>Status</x-th>
+                @unless ($readOnly)
+                    <x-th right>Aksi</x-th>
+                @endunless
+            </x-slot>
 
-                                        <form method="POST" action="{{ route('kelas.status', $k) }}" class="ml-3 inline"
-                                              onsubmit="return confirm(@js(($k->is_active ? 'Nonaktifkan' : 'Aktifkan') . ' kelas ' . $k->nama . '?'))">
-                                            @csrf
-                                            @method('PATCH')
-                                            <button type="submit" class="font-medium {{ $k->is_active ? 'text-amber-600 hover:text-amber-800' : 'text-green-600 hover:text-green-800' }}">
-                                                {{ $k->is_active ? 'Nonaktifkan' : 'Aktifkan' }}
-                                            </button>
-                                        </form>
+            @forelse ($items as $k)
+                <tr class="{{ $k->is_active ? '' : 'bg-canvas text-ink-soft' }}">
+                    <x-td class="font-medium {{ $k->is_active ? 'text-ink' : '' }}">{{ $k->nama }}</x-td>
+                    <x-td>{{ $k->tingkat }}</x-td>
+                    <x-td>{{ $k->waliKelas?->nama_lengkap ?? '-' }}</x-td>
+                    <x-td>
+                        <a href="{{ route('kelas.anggota', $k) }}"
+                            class="font-medium text-primary-800 underline-offset-2 hover:underline">
+                            {{ $k->siswa_count }} siswa
+                        </a>
+                    </x-td>
+                    <x-td>
+                        <x-badge :variant="$k->is_active ? 'success' : 'neutral'">{{ $k->is_active ? 'Aktif' : 'Nonaktif' }}</x-badge>
+                    </x-td>
+                    @unless ($readOnly)
+                        <x-td class="whitespace-nowrap">
+                            <div class="flex flex-wrap items-center justify-end gap-1">
+                                <x-btn :href="route('kelas.edit', $k)" variant="ghost" size="sm">Ubah</x-btn>
 
-                                        <form method="POST" action="{{ route('kelas.destroy', $k) }}" class="ml-3 inline"
-                                              onsubmit="const v = prompt(@js('HAPUS PERMANEN kelas ' . $k->nama . '. Tindakan ini tidak bisa dibatalkan. Ketik nama kelas persis seperti tertulis untuk melanjutkan:')); if (v === null) { return false; } this.konfirmasi.value = v;">
-                                            @csrf
-                                            @method('DELETE')
-                                            <input type="hidden" name="konfirmasi" value="">
-                                            <button type="submit" class="font-medium text-red-600 hover:text-red-800">Hapus</button>
-                                        </form>
-                                    </td>
-                                @endunless
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="{{ $readOnly ? 5 : 6 }}" class="px-5 py-10 text-center text-slate-500">
-                                    @if ($readOnly)
-                                        Belum ada kelas di tahun ajaran ini.
-                                    @else
-                                        Belum ada kelas di tahun ajaran ini. Klik "Tambah kelas" untuk membuat yang pertama, atau salin dari tahun ajaran lain.
-                                    @endif
-                                </td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-        </div>
+                                <x-action-form method="PATCH" :action="route('kelas.status', $k)" :confirm-title="$k->is_active ? 'Nonaktifkan kelas?' : 'Aktifkan kelas?'" :confirm-message="$k->is_active
+                                    ? 'Kelas ' .
+                                        $k->nama .
+                                        ' tidak bisa menerima anggota atau penugasan baru. Data yang sudah ada tetap tersimpan.'
+                                    : 'Kelas ' . $k->nama . ' akan bisa menerima anggota dan penugasan lagi.'"
+                                    :confirm-label="$k->is_active ? 'Nonaktifkan' : 'Aktifkan'">
+                                    <x-btn type="submit" size="sm" :variant="$k->is_active ? 'ghost-warning' : 'ghost-success'">
+                                        {{ $k->is_active ? 'Nonaktifkan' : 'Aktifkan' }}
+                                    </x-btn>
+                                </x-action-form>
+
+                                <x-action-form method="DELETE" :action="route('kelas.destroy', $k)" confirm-title="Hapus kelas permanen?"
+                                    :confirm-message="'Kelas ' .
+                                        $k->nama .
+                                        ' dihapus permanen dan tidak bisa dikembalikan. Kelas yang pernah memiliki anggota atau sudah dipakai penugasan tidak bisa dihapus, dan sebaiknya cukup dinonaktifkan.'" confirm-label="Hapus permanen" :danger="true" :type-to-confirm="$k->nama">
+                                    <x-btn type="submit" size="sm" variant="ghost-danger">Hapus</x-btn>
+                                </x-action-form>
+                            </div>
+                        </x-td>
+                    @endunless
+                </tr>
+            @empty
+                <x-empty-row :cols="$readOnly ? 5 : 6">
+                    @if ($readOnly)
+                        Belum ada kelas di tahun ajaran ini.
+                    @else
+                        Belum ada kelas di tahun ajaran ini. Klik "Tambah kelas" untuk membuat yang pertama, atau salin
+                        dari tahun ajaran lain.
+                    @endif
+                </x-empty-row>
+            @endforelse
+        </x-data-table>
     @endif
 </x-app-layout>
