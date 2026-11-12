@@ -1,17 +1,8 @@
 @php
     $readOnly = auth()->user()->isUnitReadOnly();
     $px = $grid['px'];
-
-    $palet = [
-        'border-indigo-300 bg-indigo-100 text-indigo-900',
-        'border-emerald-300 bg-emerald-100 text-emerald-900',
-        'border-amber-300 bg-amber-100 text-amber-900',
-        'border-rose-300 bg-rose-100 text-rose-900',
-        'border-sky-300 bg-sky-100 text-sky-900',
-        'border-violet-300 bg-violet-100 text-violet-900',
-        'border-teal-300 bg-teal-100 text-teal-900',
-        'border-orange-300 bg-orange-100 text-orange-900',
-    ];
+    $kosong = $grid['jumlah'] === 0;
+    $tambahOk = $mode === 'kelas' && $kelas && $dipilih?->is_active && !$readOnly;
 
     $fmt = fn(int $m) => sprintf('%02d:%02d', intdiv($m, 60), $m % 60);
     $durasi = function (int $menit) {
@@ -20,30 +11,40 @@
 
         return trim(($j ? "{$j} jam" : '') . ' ' . ($m ? "{$m} menit" : '')) ?: '0 menit';
     };
-
-    $kosong = $grid['jumlah'] === 0;
 @endphp
 
 <x-app-layout>
     <x-slot name="header">Jadwal</x-slot>
 
+    <x-slot name="actions">
+        @if ($tambahOk)
+            <x-btn :href="route('jadwal.create', ['kelas' => $kelas->id])">
+                <x-heroicon-o-plus class="h-4 w-4" /> Tambah jadwal kelas ini
+            </x-btn>
+        @endif
+    </x-slot>
+
     @include('jadwal._tab', ['aktif' => 'tabel'])
 
+    <x-flash />
+
     @if ($mode === 'kelas' && $tahunAjarans->isEmpty())
-        <div class="rounded-xl border border-amber-300 bg-amber-50 p-5 text-sm text-amber-800">
+        <x-alert>
             Belum ada tahun ajaran di unit ini. Buat dulu di menu
             <a href="{{ route('tahun-ajaran.index') }}" class="font-semibold underline">Tahun Ajaran</a>.
-        </div>
+        </x-alert>
     @else
         <div class="mb-4 flex flex-wrap items-center gap-3">
-            <div class="inline-flex rounded-lg border border-slate-200 bg-white p-1 text-sm">
+            <nav aria-label="Mode tabel" class="inline-flex rounded-xl border border-line bg-white p-1 text-sm">
                 <a href="{{ route('jadwal.tabel', array_filter(['mode' => 'kelas', 'ta' => $dipilih?->id])) }}"
-                    class="rounded-md px-4 py-1.5 font-medium {{ $mode === 'kelas' ? 'bg-slate-800 text-white' : 'text-slate-600 hover:bg-slate-100' }}">Per
+                    @if ($mode === 'kelas') aria-current="page" @endif
+                    class="inline-flex min-h-[40px] items-center rounded-lg px-4 font-medium transition-colors {{ $mode === 'kelas' ? 'bg-primary-100 text-primary-800' : 'text-ink-soft hover:bg-primary-50 hover:text-ink' }}">Per
                     kelas</a>
                 <a href="{{ route('jadwal.tabel', array_filter(['mode' => 'guru', 'ta' => $dipilih?->id])) }}"
-                    class="rounded-md px-4 py-1.5 font-medium {{ $mode === 'guru' ? 'bg-slate-800 text-white' : 'text-slate-600 hover:bg-slate-100' }}">Per
+                    @if ($mode === 'guru') aria-current="page" @endif
+                    class="inline-flex min-h-[40px] items-center rounded-lg px-4 font-medium transition-colors {{ $mode === 'guru' ? 'bg-primary-100 text-primary-800' : 'text-ink-soft hover:bg-primary-50 hover:text-ink' }}">Per
                     guru</a>
-            </div>
+            </nav>
 
             <form method="GET" action="{{ route('jadwal.tabel') }}" class="flex flex-wrap items-center gap-2">
                 <input type="hidden" name="mode" value="{{ $mode }}">
@@ -52,69 +53,69 @@
                 @endif
 
                 @if ($mode === 'kelas')
-                    <select name="ta" onchange="this.form.kelas.value=''; this.form.submit()"
-                        class="rounded-lg border-slate-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-                        @foreach ($tahunAjarans as $t)
-                            <option value="{{ $t->id }}" @selected($dipilih?->id === $t->id)>
-                                {{ $t->nama }}{{ $t->is_active ? ' (aktif)' : ' (arsip)' }}</option>
-                        @endforeach
-                    </select>
-
-                    <select name="kelas" onchange="this.form.submit()"
-                        class="rounded-lg border-slate-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-                        @foreach ($kelasList as $k)
-                            <option value="{{ $k->id }}" @selected($kelas?->id === $k->id)>Kelas
-                                {{ $k->nama }}{{ $k->is_active ? '' : ' (nonaktif)' }}</option>
-                        @endforeach
-                    </select>
+                    <div class="w-full sm:w-60">
+                        <label for="ta" class="sr-only">Tahun ajaran</label>
+                        <x-select name="ta" onchange="this.form.kelas.value=''">
+                            @foreach ($tahunAjarans as $t)
+                                <option value="{{ $t->id }}" @selected($dipilih?->id === $t->id)>
+                                    {{ $t->nama }}{{ $t->is_active ? ' (aktif)' : ' (arsip)' }}</option>
+                            @endforeach
+                        </x-select>
+                    </div>
+                    <div class="w-full sm:w-56">
+                        <label for="kelas" class="sr-only">Kelas</label>
+                        <x-select name="kelas">
+                            @foreach ($kelasList as $k)
+                                <option value="{{ $k->id }}" @selected($kelas?->id === $k->id)>Kelas
+                                    {{ $k->nama }}{{ $k->is_active ? '' : ' (nonaktif)' }}</option>
+                            @endforeach
+                        </x-select>
+                    </div>
                 @else
-                    <select name="guru" onchange="this.form.submit()"
-                        class="rounded-lg border-slate-300 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
-                        @foreach ($guruList as $g)
-                            <option value="{{ $g->id }}" @selected($guru?->id === $g->id)>
-                                {{ $g->nama_lengkap }}{{ $g->is_active ? '' : ' (nonaktif)' }}</option>
-                        @endforeach
-                    </select>
+                    <div class="w-full sm:w-72">
+                        <label for="guru" class="sr-only">Guru</label>
+                        <x-select name="guru">
+                            @foreach ($guruList as $g)
+                                <option value="{{ $g->id }}" @selected($guru?->id === $g->id)>
+                                    {{ $g->nama_lengkap }}{{ $g->is_active ? '' : ' (nonaktif)' }}</option>
+                            @endforeach
+                        </x-select>
+                    </div>
                 @endif
-            </form>
 
-            @if ($mode === 'kelas' && $kelas && $dipilih?->is_active && !$readOnly)
-                <a href="{{ route('jadwal.create', ['kelas' => $kelas->id]) }}"
-                    class="ml-auto inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">
-                    <x-heroicon-o-plus class="h-4 w-4" /> Tambah jadwal kelas ini
-                </a>
-            @endif
+                <x-btn type="submit" variant="secondary">Terapkan</x-btn>
+            </form>
         </div>
 
         @if ($mode === 'kelas' && !$kelas)
-            <div class="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+            <x-alert variant="info">
                 Belum ada kelas di tahun ajaran ini.
-                <a href="{{ route('kelas.index', ['ta' => $dipilih?->id]) }}"
-                    class="font-semibold text-indigo-600 underline">Buat kelas</a>.
-            </div>
+                <a href="{{ route('kelas.index', ['ta' => $dipilih?->id]) }}" class="font-semibold underline">Buat
+                    kelas</a>.
+            </x-alert>
         @elseif ($mode === 'guru' && !$guru)
-            <div class="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+            <x-alert variant="info">
                 Belum ada guru di unit ini.
-                <a href="{{ route('guru.index') }}" class="font-semibold text-indigo-600 underline">Tambah guru</a>.
-            </div>
+                <a href="{{ route('guru.index') }}" class="font-semibold underline">Tambah guru</a>.
+            </x-alert>
         @else
-            <div class="mb-3 flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600">
+            <div class="mb-3 flex flex-wrap items-center justify-between gap-2 text-sm text-ink-soft">
                 <p>
                     @if ($mode === 'kelas')
-                        <span class="font-semibold text-slate-900">Kelas {{ $kelas->nama }}</span> &middot;
+                        <span class="font-semibold text-ink">Kelas {{ $kelas->nama }}</span> &middot;
                         {{ $dipilih->nama }}
                     @else
-                        <span class="font-semibold text-slate-900">{{ $guru->nama_lengkap }}</span> &middot; jadwal
-                        tahun ajaran aktif di semua unit
+                        <span class="font-semibold text-ink">{{ $guru->nama_lengkap }}</span> &middot; jadwal tahun
+                        ajaran aktif di semua unit
                     @endif
                     &middot; {{ $grid['jumlah'] }} sesi, total {{ $durasi($grid['total_menit']) }} per minggu
                 </p>
 
                 @if ($mode === 'guru')
-                    <p class="flex items-center gap-3 text-xs">
-                        <span class="inline-flex items-center gap-1"><span
-                                class="h-3 w-3 rounded border border-indigo-300 bg-indigo-100"></span> Unit ini</span>
-                        <span class="inline-flex items-center gap-1"><span
+                    <p class="flex flex-wrap items-center gap-3 text-xs">
+                        <span class="inline-flex items-center gap-1.5"><span aria-hidden="true"
+                                class="h-3 w-3 rounded border border-primary-500 bg-primary-100"></span> Unit ini</span>
+                        <span class="inline-flex items-center gap-1.5"><span aria-hidden="true"
                                 class="h-3 w-3 rounded border border-amber-300 bg-amber-100"></span> Unit lain (hanya
                             lihat)</span>
                     </p>
@@ -122,94 +123,104 @@
             </div>
 
             @if ($mode === 'kelas' && !$dipilih->is_active)
-                <p class="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">Tahun ajaran ini berstatus
-                    arsip, jadi jadwalnya hanya bisa dilihat.</p>
+                <x-alert class="mb-3">Tahun ajaran ini berstatus arsip, jadi jadwalnya hanya bisa dilihat.</x-alert>
             @endif
 
-            <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
-                <div style="min-width: 760px;">
-                    <div class="grid border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-600"
-                        style="grid-template-columns: 56px repeat(6, minmax(0, 1fr));">
-                        <div class="px-2 py-3"></div>
-                        @foreach ($hariList as $h)
-                            <div class="border-l border-slate-200 px-2 py-3 text-center">{{ $h->label() }}</div>
-                        @endforeach
-                    </div>
+            <p class="sr-only">
+                Tampilan ini berupa tabel visual per hari. Daftar lengkap yang mudah dibaca pembaca layar tersedia di
+                tab Daftar.
+            </p>
 
-                    <div class="grid" style="grid-template-columns: 56px repeat(6, minmax(0, 1fr));">
-                        <div class="relative" style="height: {{ $grid['tinggi'] }}px;">
-                            @foreach ($grid['jam'] as $j)
-                                <span
-                                    class="absolute right-2 text-xs text-slate-400 {{ $loop->first ? '' : '-translate-y-1/2' }}"
-                                    style="top: {{ $j['y'] }}px;">{{ $j['label'] }}</span>
+            <x-card flush class="overflow-hidden">
+                <div class="overflow-x-auto">
+                    <div style="min-width: 760px;">
+                        <div class="grid border-b border-line bg-primary-50 text-sm font-semibold text-ink-soft"
+                            style="grid-template-columns: 56px repeat(6, minmax(0, 1fr));">
+                            <div class="sticky left-0 z-10 bg-primary-50 px-2 py-3"></div>
+                            @foreach ($hariList as $h)
+                                <div class="border-l border-line px-2 py-3 text-center">{{ $h->label() }}</div>
                             @endforeach
                         </div>
 
-                        @foreach ($hariList as $h)
-                            <div class="relative border-l border-slate-200" style="height: {{ $grid['tinggi'] }}px;">
-                                @foreach ($grid['jam'] as $j)
-                                    <div class="absolute inset-x-0 border-t border-slate-100"
-                                        style="top: {{ $j['y'] }}px;"></div>
-                                @endforeach
-
-                                @foreach ($grid['hari'][$h->value] as $e)
-                                    @php
-                                        $top = ($e->mulai - $grid['awal']) * $px;
-                                        $tinggi = max(($e->selesai - $e->mulai) * $px, 34);
-                                        $kiri = ($e->lajur / $e->jumlah_lajur) * 100;
-                                        $lebar = 100 / $e->jumlah_lajur;
-                                        $sendiri = (int) $e->unit_id === $unitId;
-                                        $warna =
-                                            $mode === 'guru'
-                                                ? ($sendiri
-                                                    ? $palet[0]
-                                                    : $palet[2])
-                                                : $palet[$e->mapel_id % count($palet)];
-                                        $link =
-                                            !$readOnly && $e->ta_aktif && $sendiri
-                                                ? route('jadwal.edit', $e->id)
-                                                : null;
-                                        $tag = $link ? 'a' : 'div';
-                                        $judul =
-                                            $fmt($e->mulai) .
-                                            '-' .
-                                            $fmt($e->selesai) .
-                                            ' | ' .
-                                            $e->mapel .
-                                            ' | kelas ' .
-                                            $e->kelas .
-                                            ' | ' .
-                                            $e->guru .
-                                            ' | ruang ' .
-                                            $e->ruang .
-                                            ' | ' .
-                                            $e->unit;
-                                    @endphp
-                                    <{{ $tag }}
-                                        @if ($link) href="{{ $link }}" @endif
-                                        title="{{ $judul }}"
-                                        class="absolute overflow-hidden rounded-md border px-1.5 py-1 text-xs leading-tight shadow-sm {{ $warna }}"
-                                        style="top: {{ $top }}px; height: {{ $tinggi - 2 }}px; left: calc({{ $kiri }}% + 2px); width: calc({{ $lebar }}% - 4px);">
-                                        <p class="font-semibold">{{ $fmt($e->mulai) }}-{{ $fmt($e->selesai) }}</p>
-                                        <p class="truncate font-medium">{{ $e->mapel }}</p>
-                                        @if ($mode === 'kelas')
-                                            <p class="truncate">{{ $e->guru }}</p>
-                                            <p class="truncate opacity-75">{{ $e->ruang }}</p>
-                                        @else
-                                            <p class="truncate">Kelas {{ $e->kelas }}</p>
-                                            <p class="truncate opacity-75">
-                                                {{ $e->ruang }}{{ $sendiri ? '' : ' - ' . $e->unit }}</p>
-                                        @endif
-                                        </{{ $tag }}>
-                                @endforeach
+                        <div class="grid" style="grid-template-columns: 56px repeat(6, minmax(0, 1fr));">
+                            <div class="sticky left-0 z-10 bg-white" style="height: {{ $grid['tinggi'] }}px;"
+                                aria-hidden="true">
+                                <div class="relative h-full">
+                                    @foreach ($grid['jam'] as $j)
+                                        <span
+                                            class="absolute right-2 text-xs text-ink-muted {{ $loop->first ? '' : '-translate-y-1/2' }}"
+                                            style="top: {{ $j['y'] }}px;">{{ $j['label'] }}</span>
+                                    @endforeach
+                                </div>
                             </div>
-                        @endforeach
+
+                            @foreach ($hariList as $h)
+                                <div role="list" aria-label="Jadwal hari {{ $h->label() }}"
+                                    class="relative border-l border-line" style="height: {{ $grid['tinggi'] }}px;">
+                                    @foreach ($grid['jam'] as $j)
+                                        <div aria-hidden="true" class="absolute inset-x-0 border-t border-line"
+                                            style="top: {{ $j['y'] }}px;"></div>
+                                    @endforeach
+
+                                    @foreach ($grid['hari'][$h->value] as $e)
+                                        @php
+                                            $top = ($e->mulai - $grid['awal']) * $px;
+                                            $tinggi = max(($e->selesai - $e->mulai) * $px, 34);
+                                            $kiri = ($e->lajur / $e->jumlah_lajur) * 100;
+                                            $lebar = 100 / $e->jumlah_lajur;
+                                            $sendiri = (int) $e->unit_id === $unitId;
+                                            $warna = $sendiri
+                                                ? 'border-primary-500 bg-primary-100 text-primary-900'
+                                                : 'border-amber-300 bg-amber-100 text-amber-900';
+                                            $warna2 = $sendiri ? 'text-primary-800' : 'text-amber-800';
+                                            $link =
+                                                !$readOnly && $e->ta_aktif && $sendiri
+                                                    ? route('jadwal.edit', $e->id)
+                                                    : null;
+                                            $tag = $link ? 'a' : 'div';
+                                            $judul =
+                                                $fmt($e->mulai) .
+                                                '-' .
+                                                $fmt($e->selesai) .
+                                                ' | ' .
+                                                $e->mapel .
+                                                ' | kelas ' .
+                                                $e->kelas .
+                                                ' | ' .
+                                                $e->guru .
+                                                ' | ruang ' .
+                                                $e->ruang .
+                                                ' | ' .
+                                                $e->unit;
+                                        @endphp
+                                        <div role="listitem" title="{{ $judul }}" class="absolute"
+                                            style="top: {{ $top }}px; height: {{ $tinggi - 2 }}px; left: calc({{ $kiri }}% + 2px); width: calc({{ $lebar }}% - 4px);">
+                                            <{{ $tag }}
+                                                @if ($link) href="{{ $link }}" @endif
+                                                class="block h-full overflow-hidden rounded-lg border px-1.5 py-1 text-xs leading-tight {{ $warna }} {{ $link ? 'transition-colors hover:brightness-95' : '' }}">
+                                                <p class="font-semibold">{{ $fmt($e->mulai) }}-{{ $fmt($e->selesai) }}
+                                                </p>
+                                                <p class="truncate font-medium">{{ $e->mapel }}</p>
+                                                @if ($mode === 'kelas')
+                                                    <p class="truncate {{ $warna2 }}">{{ $e->guru }}</p>
+                                                    <p class="truncate {{ $warna2 }}">{{ $e->ruang }}</p>
+                                                @else
+                                                    <p class="truncate">Kelas {{ $e->kelas }}</p>
+                                                    <p class="truncate {{ $warna2 }}">
+                                                        {{ $e->ruang }}{{ $sendiri ? '' : ' - ' . $e->unit }}</p>
+                                                @endif
+                                                </{{ $tag }}>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            @endforeach
+                        </div>
                     </div>
                 </div>
-            </div>
+            </x-card>
 
             @if ($kosong)
-                <p class="mt-3 text-sm text-slate-500">
+                <p class="mt-3 text-sm text-ink-soft">
                     @if ($mode === 'kelas')
                         Belum ada jadwal untuk kelas ini.
                     @else
@@ -219,7 +230,7 @@
             @endif
 
             @if ($mode === 'guru')
-                <p class="mt-3 text-xs text-slate-500">
+                <p class="mt-3 text-xs text-ink-soft">
                     Menampilkan seluruh sesi guru di tahun ajaran aktif tiap unit, termasuk unit lain. Slot unit lain
                     hanya bisa dilihat dan diubah oleh Admin Unit yang bersangkutan.
                 </p>
