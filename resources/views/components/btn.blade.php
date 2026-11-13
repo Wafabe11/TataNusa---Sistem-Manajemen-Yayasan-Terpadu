@@ -8,10 +8,12 @@
 @php
     $tema =
         [
-            'primary' => 'bg-primary-800 text-white hover:bg-primary-900 disabled:bg-line disabled:text-ink-muted',
+            'primary' =>
+                'bg-primary-800 text-white hover:bg-primary-900 disabled:bg-canvas disabled:text-ink-soft disabled:ring-1 disabled:ring-inset disabled:ring-line disabled:hover:bg-canvas',
             'secondary' =>
-                'border border-primary-500 bg-white text-primary-800 hover:bg-primary-50 disabled:text-ink-muted',
-            'danger' => 'bg-red-700 text-white hover:bg-red-800 disabled:bg-line disabled:text-ink-muted',
+                'border border-primary-500 bg-white text-primary-800 hover:bg-primary-50 disabled:border-line disabled:text-ink-soft disabled:hover:bg-white',
+            'danger' =>
+                'bg-red-700 text-white hover:bg-red-800 disabled:bg-canvas disabled:text-ink-soft disabled:ring-1 disabled:ring-inset disabled:ring-line disabled:hover:bg-canvas',
             'ghost' => 'text-ink-soft hover:bg-primary-50 hover:text-ink',
             'ghost-warning' => 'text-amber-800 hover:bg-amber-50',
             'ghost-success' => 'text-emerald-700 hover:bg-emerald-50',
