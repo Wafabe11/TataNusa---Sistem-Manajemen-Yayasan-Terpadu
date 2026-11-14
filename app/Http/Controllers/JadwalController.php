@@ -8,15 +8,18 @@ use App\Http\Requests\JadwalRequest;
 use App\Models\Guru;
 use App\Models\GuruUnit;
 use App\Models\Jadwal;
+use App\Models\JadwalKhusus;
 use App\Models\Kelas;
 use App\Models\PenugasanMengajar;
 use App\Models\Ruang;
 use App\Models\TahunAjaran;
 use App\Support\JadwalGrid;
 use App\Support\JadwalKonflik;
+use App\Support\JadwalPekan;
+use App\Support\PenugasanPilihan;
+use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
@@ -100,6 +103,7 @@ class JadwalController extends Controller
         $tahunAjarans = $this->tahunAjarans();
         $dipilih = $tahunAjarans->firstWhere('id', (int) $request->query('ta')) ?? $tahunAjarans->first();
         $mode = $request->query('mode') === 'guru' ? 'guru' : 'kelas';
+        $senin = $this->seninDari($request->query('minggu'));
 
         $kelasList = $dipilih
             ? Kelas::where('unit_id', $unitId)
@@ -119,13 +123,9 @@ class JadwalController extends Controller
         $events = collect();
 
         if ($mode === 'kelas' && $dipilih && $kelas) {
-            $events = $this->ambilJadwal(fn ($q) => $q
-                ->where('p.kelas_id', $kelas->id)
-                ->where('p.tahun_ajaran_id', $dipilih->id));
+            $events = JadwalPekan::untukKelas($dipilih->id, $kelas->id, $senin);
         } elseif ($mode === 'guru' && $guru) {
-            $events = $this->ambilJadwal(fn ($q) => $q
-                ->where('p.guru_id', $guru->id)
-                ->where('ta.is_active', true));
+            $events = JadwalPekan::untukGuru($guru->id, $senin);
         }
 
         return view('jadwal.tabel', [
@@ -136,6 +136,7 @@ class JadwalController extends Controller
             'kelas' => $kelas,
             'guruList' => $guruList,
             'guru' => $guru,
+            'senin' => $senin,
             'grid' => JadwalGrid::susun($events),
             'hariList' => Hari::cases(),
             'unitId' => $unitId,
@@ -153,40 +154,7 @@ class JadwalController extends Controller
         $kelasList = collect();
 
         if ($ta) {
-            $penugasan = PenugasanMengajar::query()
-                ->join('kelas', 'kelas.id', '=', 'penugasan_mengajar.kelas_id')
-                ->join('guru', 'guru.id', '=', 'penugasan_mengajar.guru_id')
-                ->join('mata_pelajaran as m', 'm.id', '=', 'penugasan_mengajar.mata_pelajaran_id')
-                ->where('kelas.unit_id', $unitId)
-                ->where('kelas.is_active', true)
-                ->where('penugasan_mengajar.tahun_ajaran_id', $ta->id)
-                ->where('penugasan_mengajar.is_active', true)
-                ->where('guru.is_active', true)
-                ->where('m.is_active', true)
-                ->whereIn('penugasan_mengajar.guru_id',
-                    GuruUnit::where('unit_id', $unitId)->where('is_active', true)->select('guru_id'))
-                ->orderBy('kelas.nama')
-                ->orderBy('m.nama')
-                ->orderBy('guru.nama_lengkap')
-                ->get([
-                    'penugasan_mengajar.id as id',
-                    'penugasan_mengajar.kelas_id as kelas_id',
-                    'guru.nama_lengkap as guru',
-                    'm.nama as mapel',
-                    'm.kode as kode',
-                    'm.sks as sks',
-                    'm.jam_per_minggu as jam',
-                ])
-                ->map(function ($p) {
-                    $beban = $p->sks ? "{$p->sks} SKS" : ($p->jam ? "{$p->jam} jam/minggu" : null);
-
-                    return [
-                        'id' => $p->id,
-                        'kelas_id' => $p->kelas_id,
-                        'label' => "{$p->mapel} ({$p->kode}) - {$p->guru}" . ($beban ? " - {$beban}" : ''),
-                    ];
-                })
-                ->values();
+            $penugasan = PenugasanPilihan::untukUnit($unitId, $ta->id);
 
             $kelasList = Kelas::whereIn('id', $penugasan->pluck('kelas_id')->unique())
                 ->orderBy('nama')
@@ -247,6 +215,14 @@ class JadwalController extends Controller
             return $tolak;
         }
 
+        // Jadwal khusus pengganti terikat pada hari sesi ini. Mengganti hari akan merusak kaitannya.
+        if ($request->validated('hari') !== $jadwal->hari->value
+            && $this->khususPenggantiMendatang($jadwal)->exists()) {
+            return back()->withInput()->withErrors([
+                'hari' => 'Sesi ini punya jadwal khusus pengganti pada tanggal mendatang. Hapus jadwal khusus itu dulu sebelum mengganti hari.',
+            ]);
+        }
+
         $hasil = $this->simpan($jadwal, $jadwal->penugasan, $request->validated());
 
         if (isset($hasil['konflik'])) {
@@ -266,11 +242,17 @@ class JadwalController extends Controller
         }
 
         $taId = $jadwal->penugasan->tahun_ajaran_id;
+        $pengganti = $this->khususPenggantiMendatang($jadwal)->count();
 
         $jadwal->delete();   // soft delete (E3): riwayat tetap tersimpan
 
-        return redirect()->route('jadwal.index', ['ta' => $taId])
-            ->with('status', 'Jadwal dihapus.');
+        $pesan = 'Jadwal dihapus.';
+
+        if ($pengganti > 0) {
+            $pesan .= " {$pengganti} jadwal khusus yang menggantikan sesi ini tetap berlaku sebagai sesi tambahan.";
+        }
+
+        return redirect()->route('jadwal.index', ['ta' => $taId])->with('status', $pesan);
     }
 
     /**
@@ -314,29 +296,31 @@ class JadwalController extends Controller
         }, 3);
     }
 
-    /** Slot jadwal (belum dihapus) beserta data pendukung untuk tabel mingguan. */
-    private function ambilJadwal(\Closure $saring): Collection
+    /** Jadwal khusus (belum dihapus) mendatang yang menggantikan sesi reguler ini. */
+    private function khususPenggantiMendatang(Jadwal $jadwal)
     {
-        $q = DB::table('jadwal')
-            ->join('penugasan_mengajar as p', 'p.id', '=', 'jadwal.penugasan_id')
-            ->join('tahun_ajaran as ta', 'ta.id', '=', 'p.tahun_ajaran_id')
-            ->join('guru as g', 'g.id', '=', 'p.guru_id')
-            ->join('mata_pelajaran as m', 'm.id', '=', 'p.mata_pelajaran_id')
-            ->join('kelas as k', 'k.id', '=', 'p.kelas_id')
-            ->join('unit_pendidikan as u', 'u.id', '=', 'k.unit_id')
-            ->join('ruang as r', 'r.id', '=', 'jadwal.ruang_id')
-            ->whereNull('jadwal.deleted_at');
+        return JadwalKhusus::where('jadwal_reguler_id', $jadwal->id)
+            ->where('tanggal', '>=', Carbon::today()->toDateString());
+    }
 
-        $saring($q);
+    /** Senin pada minggu yang memuat tanggal 'Y-m-d' (bawaan: minggu ini). */
+    private function seninDari(?string $nilai): Carbon
+    {
+        $tanggal = Carbon::today();
 
-        return $q->select([
-            'jadwal.id', 'jadwal.hari', 'jadwal.jam_mulai', 'jadwal.jam_selesai',
-            'g.nama_lengkap as guru',
-            'm.id as mapel_id', 'm.nama as mapel', 'm.kode as kode',
-            'k.nama as kelas', 'k.unit_id as unit_id', 'u.nama as unit',
-            'r.nama_kode as ruang',
-            'ta.is_active as ta_aktif',
-        ])->get();
+        if ($nilai) {
+            try {
+                $d = Carbon::createFromFormat('Y-m-d', $nilai);
+
+                if ($d) {
+                    $tanggal = $d;
+                }
+            } catch (\Throwable) {
+                // jatuh ke minggu ini
+            }
+        }
+
+        return $tanggal->copy()->startOfWeek(Carbon::MONDAY)->startOfDay();
     }
 
     private function tahunAjarans()

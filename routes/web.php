@@ -18,6 +18,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\PenugasanMengajarController;
 use App\Http\Controllers\JadwalController;
+use App\Http\Controllers\JadwalKhususController;
 
 // {admin} hanya cocok dengan akun Admin Unit. Id akun lain menghasilkan 404.
 Route::bind('admin', fn (string $value) => User::where('role', User::ROLE_ADMIN_UNIT)->findOrFail($value));
@@ -120,6 +121,9 @@ Route::middleware(['auth', EnsureAccountIsActive::class])->group(function () {
             Route::get('jadwal/tabel', [JadwalController::class, 'tabel'])
                 ->name('jadwal.tabel');       
             Route::resource('jadwal', JadwalController::class)
+                ->except(['show']);
+            Route::resource('jadwal-khusus', JadwalKhususController::class)
+                ->parameters(['jadwal-khusus' => 'khusus'])
                 ->except(['show']);
         });
     });

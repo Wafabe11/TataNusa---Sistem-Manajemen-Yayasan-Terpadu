@@ -2,16 +2,30 @@
 
 namespace App\Support;
 
-use Illuminate\Support\Facades\DB;
+use Carbon\Carbon;
+use Closure;
 
 class JadwalKonflik
 {
+    private const HARI = [1 => 'SENIN', 2 => 'SELASA', 3 => 'RABU', 4 => 'KAMIS', 5 => 'JUMAT', 6 => 'SABTU'];
+
+    private const DAYOFWEEK = ['SENIN' => 2, 'SELASA' => 3, 'RABU' => 4, 'KAMIS' => 5, 'JUMAT' => 6, 'SABTU' => 7];
+
+    /** Nama hari (SENIN sampai SABTU) dari tanggal 'Y-m-d'. Minggu atau tanggal tidak valid: null. */
+    public static function hariDariTanggal(string $tanggal): ?string
+    {
+        try {
+            return self::HARI[Carbon::parse($tanggal)->dayOfWeekIso] ?? null;
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
     /**
-     * Mencari slot lain yang bentrok. Dua slot bentrok jika harinya sama dan jamnya beririsan
-     * (jam selesai yang sama dengan jam mulai slot lain tidak dihitung bentrok).
-     * Hanya jadwal tahun ajaran AKTIF di tiap unit yang dibandingkan, termasuk unit lain untuk guru yang sama.
+     * Konflik untuk sesi REGULER (berlaku tiap minggu). Selain sesi reguler lain, diperiksa juga
+     * jadwal khusus mendatang pada hari yang sama, kecuali yang menggantikan sesi ini sendiri.
      *
-     * @return array<int, array<string, string>>
+     * @return array<int, array<string, mixed>>
      */
     public static function cari(
         int $guruId,
@@ -22,47 +36,116 @@ class JadwalKonflik
         string $selesai,
         ?int $abaikanId = null,
     ): array {
-        $dasar = fn () => DB::table('jadwal')
-            ->join('penugasan_mengajar as p', 'p.id', '=', 'jadwal.penugasan_id')
-            ->join('tahun_ajaran as ta', 'ta.id', '=', 'p.tahun_ajaran_id')
-            ->join('guru as g', 'g.id', '=', 'p.guru_id')
-            ->join('mata_pelajaran as m', 'm.id', '=', 'p.mata_pelajaran_id')
-            ->join('kelas as k', 'k.id', '=', 'p.kelas_id')
-            ->join('unit_pendidikan as u', 'u.id', '=', 'k.unit_id')
-            ->join('ruang as r', 'r.id', '=', 'jadwal.ruang_id')
-            ->whereNull('jadwal.deleted_at')
-            ->where('ta.is_active', true)
+        $reguler = fn () => JadwalQuery::reguler()
             ->where('jadwal.hari', $hari)
             ->where('jadwal.jam_mulai', '<', $selesai)
             ->where('jadwal.jam_selesai', '>', $mulai)
-            ->when($abaikanId, fn ($q) => $q->where('jadwal.id', '!=', $abaikanId))
-            ->orderBy('jadwal.jam_mulai')
-            ->select([
-                'jadwal.hari', 'jadwal.jam_mulai', 'jadwal.jam_selesai',
-                'g.nama_lengkap as guru', 'm.nama as mapel', 'k.nama as kelas',
-                'u.nama as unit', 'r.nama_kode as ruang',
-            ]);
+            ->when($abaikanId, fn ($q) => $q->where('jadwal.id', '!=', $abaikanId));
 
+        $khusus = fn () => JadwalQuery::khusus()
+            ->where('jadwal_khusus.tanggal', '>=', Carbon::today()->toDateString())
+            ->whereRaw('DAYOFWEEK(jadwal_khusus.tanggal) = ?', [self::DAYOFWEEK[$hari] ?? 0])
+            ->where('jadwal_khusus.jam_mulai', '<', $selesai)
+            ->where('jadwal_khusus.jam_selesai', '>', $mulai)
+            ->when($abaikanId, fn ($q) => $q->where(fn ($w) => $w
+                ->whereNull('jadwal_khusus.jadwal_reguler_id')
+                ->orWhere('jadwal_khusus.jadwal_reguler_id', '!=', $abaikanId)));
+
+        return self::kumpulkan($guruId, $ruangId, $kelasId, $reguler, $khusus);
+    }
+
+    /**
+     * Konflik untuk jadwal KHUSUS pada satu tanggal. Dibandingkan dengan sesi yang berlaku pada tanggal itu:
+     * sesi reguler yang tidak digantikan, dan jadwal khusus lain.
+     *
+     * @param  int|null  $abaikanKhususId  jadwal khusus yang sedang diubah
+     * @param  int|null  $gantiJadwalId  sesi reguler yang akan digantikan (tidak dihitung)
+     * @return array<int, array<string, mixed>>
+     */
+    public static function cariPadaTanggal(
+        int $guruId,
+        int $ruangId,
+        int $kelasId,
+        string $tanggal,
+        string $mulai,
+        string $selesai,
+        ?int $abaikanKhususId = null,
+        ?int $gantiJadwalId = null,
+    ): array {
+        $hari = self::hariDariTanggal($tanggal);
+
+        if ($hari === null) {
+            return [];
+        }
+
+        $reguler = fn () => JadwalQuery::reguler()
+            ->where('ta.tanggal_mulai', '<=', $tanggal)
+            ->where('ta.tanggal_selesai', '>=', $tanggal)
+            ->where('jadwal.hari', $hari)
+            ->where('jadwal.jam_mulai', '<', $selesai)
+            ->where('jadwal.jam_selesai', '>', $mulai)
+            ->when($gantiJadwalId, fn ($q) => $q->where('jadwal.id', '!=', $gantiJadwalId))
+            ->whereNotExists(function ($q) use ($tanggal) {
+                $q->selectRaw('1')
+                    ->from('jadwal_khusus as jk')
+                    ->whereColumn('jk.jadwal_reguler_id', 'jadwal.id')
+                    ->where('jk.tanggal', $tanggal)
+                    ->whereNull('jk.deleted_at');
+            });
+
+        $khusus = fn () => JadwalQuery::khusus()
+            ->where('jadwal_khusus.tanggal', $tanggal)
+            ->where('jadwal_khusus.jam_mulai', '<', $selesai)
+            ->where('jadwal_khusus.jam_selesai', '>', $mulai)
+            ->when($abaikanKhususId, fn ($q) => $q->where('jadwal_khusus.id', '!=', $abaikanKhususId));
+
+        return self::kumpulkan($guruId, $ruangId, $kelasId, $reguler, $khusus);
+    }
+
+    private static function kumpulkan(int $guruId, int $ruangId, int $kelasId, Closure $reguler, Closure $khusus): array
+    {
         $saringan = [
             'guru' => fn ($q) => $q->where('p.guru_id', $guruId),
-            'ruang' => fn ($q) => $q->where('jadwal.ruang_id', $ruangId),
+            'ruang' => fn ($q, $tabel) => $q->where("{$tabel}.ruang_id", $ruangId),
             'kelas' => fn ($q) => $q->where('p.kelas_id', $kelasId),
         ];
 
         $hasil = [];
 
         foreach ($saringan as $jenis => $saring) {
-            foreach ($saring($dasar())->get() as $r) {
+            $baris = $saring($reguler(), 'jadwal')
+                ->orderBy('jadwal.jam_mulai')
+                ->get([
+                    'jadwal.hari', 'jadwal.jam_mulai', 'jadwal.jam_selesai',
+                    'g.nama_lengkap as guru', 'm.nama as mapel', 'k.nama as kelas',
+                    'u.nama as unit', 'r.nama_kode as ruang',
+                ]);
+
+            foreach ($baris as $r) {
                 $hasil[] = [
-                    'jenis' => $jenis,
-                    'hari' => $r->hari,
-                    'jam_mulai' => $r->jam_mulai,
-                    'jam_selesai' => $r->jam_selesai,
-                    'guru' => $r->guru,
-                    'mapel' => $r->mapel,
-                    'kelas' => $r->kelas,
-                    'unit' => $r->unit,
-                    'ruang' => $r->ruang,
+                    'jenis' => $jenis, 'sumber' => 'reguler', 'tanggal' => null, 'keterangan' => null,
+                    'hari' => $r->hari, 'jam_mulai' => $r->jam_mulai, 'jam_selesai' => $r->jam_selesai,
+                    'guru' => $r->guru, 'mapel' => $r->mapel, 'kelas' => $r->kelas,
+                    'unit' => $r->unit, 'ruang' => $r->ruang,
+                ];
+            }
+
+            $baris = $saring($khusus(), 'jadwal_khusus')
+                ->orderBy('jadwal_khusus.tanggal')
+                ->orderBy('jadwal_khusus.jam_mulai')
+                ->get([
+                    'jadwal_khusus.tanggal', 'jadwal_khusus.jam_mulai', 'jadwal_khusus.jam_selesai', 'jadwal_khusus.keterangan',
+                    'g.nama_lengkap as guru', 'm.nama as mapel', 'k.nama as kelas',
+                    'u.nama as unit', 'r.nama_kode as ruang',
+                ]);
+
+            foreach ($baris as $r) {
+                $hasil[] = [
+                    'jenis' => $jenis, 'sumber' => 'khusus', 'tanggal' => $r->tanggal, 'keterangan' => $r->keterangan,
+                    'hari' => self::hariDariTanggal($r->tanggal) ?? 'SENIN',
+                    'jam_mulai' => $r->jam_mulai, 'jam_selesai' => $r->jam_selesai,
+                    'guru' => $r->guru, 'mapel' => $r->mapel, 'kelas' => $r->kelas,
+                    'unit' => $r->unit, 'ruang' => $r->ruang,
                 ];
             }
         }

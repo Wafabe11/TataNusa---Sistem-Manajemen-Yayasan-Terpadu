@@ -2,7 +2,26 @@
     $readOnly = auth()->user()->isUnitReadOnly();
     $px = $grid['px'];
     $kosong = $grid['jumlah'] === 0;
+    $hariIni = \Carbon\Carbon::today()->toDateString();
     $tambahOk = $mode === 'kelas' && $kelas && $dipilih?->is_active && !$readOnly;
+    $sabtu = $senin->copy()->addDays(5);
+    $mingguIni = \Carbon\Carbon::today()->startOfWeek(\Carbon\Carbon::MONDAY);
+
+    $tanggalHari = [];
+    foreach ($hariList as $i => $h) {
+        $tanggalHari[$h->value] = $senin->copy()->addDays($i);
+    }
+
+    $urlMinggu = fn($tgl) => route(
+        'jadwal.tabel',
+        array_filter([
+            'mode' => $mode,
+            'ta' => $dipilih?->id,
+            'kelas' => $mode === 'kelas' ? $kelas?->id : null,
+            'guru' => $mode === 'guru' ? $guru?->id : null,
+            'minggu' => $tgl->toDateString(),
+        ]),
+    );
 
     $fmt = fn(int $m) => sprintf('%02d:%02d', intdiv($m, 60), $m % 60);
     $durasi = function (int $menit) {
@@ -18,8 +37,11 @@
 
     <x-slot name="actions">
         @if ($tambahOk)
+            <x-btn :href="route('jadwal-khusus.create', ['kelas' => $kelas->id])" variant="secondary">
+                <x-heroicon-o-plus class="h-4 w-4" /> Jadwal khusus
+            </x-btn>
             <x-btn :href="route('jadwal.create', ['kelas' => $kelas->id])">
-                <x-heroicon-o-plus class="h-4 w-4" /> Tambah jadwal kelas ini
+                <x-heroicon-o-plus class="h-4 w-4" /> Jadwal kelas ini
             </x-btn>
         @endif
     </x-slot>
@@ -36,11 +58,11 @@
     @else
         <div class="mb-4 flex flex-wrap items-center gap-3">
             <nav aria-label="Mode tabel" class="inline-flex rounded-xl border border-line bg-white p-1 text-sm">
-                <a href="{{ route('jadwal.tabel', array_filter(['mode' => 'kelas', 'ta' => $dipilih?->id])) }}"
+                <a href="{{ route('jadwal.tabel', array_filter(['mode' => 'kelas', 'ta' => $dipilih?->id, 'minggu' => $senin->toDateString()])) }}"
                     @if ($mode === 'kelas') aria-current="page" @endif
                     class="inline-flex min-h-[40px] items-center rounded-lg px-4 font-medium transition-colors {{ $mode === 'kelas' ? 'bg-primary-100 text-primary-800' : 'text-ink-soft hover:bg-primary-50 hover:text-ink' }}">Per
                     kelas</a>
-                <a href="{{ route('jadwal.tabel', array_filter(['mode' => 'guru', 'ta' => $dipilih?->id])) }}"
+                <a href="{{ route('jadwal.tabel', array_filter(['mode' => 'guru', 'ta' => $dipilih?->id, 'minggu' => $senin->toDateString()])) }}"
                     @if ($mode === 'guru') aria-current="page" @endif
                     class="inline-flex min-h-[40px] items-center rounded-lg px-4 font-medium transition-colors {{ $mode === 'guru' ? 'bg-primary-100 text-primary-800' : 'text-ink-soft hover:bg-primary-50 hover:text-ink' }}">Per
                     guru</a>
@@ -48,6 +70,7 @@
 
             <form method="GET" action="{{ route('jadwal.tabel') }}" class="flex flex-wrap items-center gap-2">
                 <input type="hidden" name="mode" value="{{ $mode }}">
+                <input type="hidden" name="minggu" value="{{ $senin->toDateString() }}">
                 @if ($dipilih && $mode === 'guru')
                     <input type="hidden" name="ta" value="{{ $dipilih->id }}">
                 @endif
@@ -99,27 +122,59 @@
                 <a href="{{ route('guru.index') }}" class="font-semibold underline">Tambah guru</a>.
             </x-alert>
         @else
+            <nav aria-label="Navigasi minggu" class="mb-3 flex flex-wrap items-center gap-2">
+                <x-btn :href="$urlMinggu($senin->copy()->subWeek())" variant="secondary" size="sm">
+                    <x-heroicon-o-chevron-left class="h-4 w-4" /> Sebelumnya
+                </x-btn>
+                <x-btn :href="$urlMinggu($mingguIni)" variant="secondary" size="sm">Minggu ini</x-btn>
+                <x-btn :href="$urlMinggu($senin->copy()->addWeek())" variant="secondary" size="sm">
+                    Berikutnya <x-heroicon-o-chevron-right class="h-4 w-4" />
+                </x-btn>
+
+                <form method="GET" action="{{ route('jadwal.tabel') }}" class="flex items-center gap-2">
+                    <input type="hidden" name="mode" value="{{ $mode }}">
+                    @if ($dipilih)
+                        <input type="hidden" name="ta" value="{{ $dipilih->id }}">
+                    @endif
+                    @if ($mode === 'kelas' && $kelas)
+                        <input type="hidden" name="kelas" value="{{ $kelas->id }}">
+                    @elseif ($mode === 'guru' && $guru)
+                        <input type="hidden" name="guru" value="{{ $guru->id }}">
+                    @endif
+                    <label for="minggu" class="sr-only">Ke minggu yang memuat tanggal</label>
+                    <x-input name="minggu" type="date" :value="$senin->toDateString()" class="!w-44" />
+                    <x-btn type="submit" variant="ghost" size="sm">Lihat</x-btn>
+                </form>
+
+                <p class="ml-auto text-sm font-medium text-ink">
+                    {{ $senin->translatedFormat('d M') }} - {{ $sabtu->translatedFormat('d M Y') }}
+                </p>
+            </nav>
+
             <div class="mb-3 flex flex-wrap items-center justify-between gap-2 text-sm text-ink-soft">
                 <p>
                     @if ($mode === 'kelas')
                         <span class="font-semibold text-ink">Kelas {{ $kelas->nama }}</span> &middot;
                         {{ $dipilih->nama }}
                     @else
-                        <span class="font-semibold text-ink">{{ $guru->nama_lengkap }}</span> &middot; jadwal tahun
-                        ajaran aktif di semua unit
+                        <span class="font-semibold text-ink">{{ $guru->nama_lengkap }}</span> &middot; tahun ajaran
+                        aktif di semua unit
                     @endif
-                    &middot; {{ $grid['jumlah'] }} sesi, total {{ $durasi($grid['total_menit']) }} per minggu
+                    &middot; {{ $grid['jumlah'] }} sesi minggu ini, total {{ $durasi($grid['total_menit']) }}
                 </p>
 
-                @if ($mode === 'guru')
-                    <p class="flex flex-wrap items-center gap-3 text-xs">
+                <p class="flex flex-wrap items-center gap-3 text-xs">
+                    @if ($mode === 'guru')
                         <span class="inline-flex items-center gap-1.5"><span aria-hidden="true"
                                 class="h-3 w-3 rounded border border-primary-500 bg-primary-100"></span> Unit ini</span>
                         <span class="inline-flex items-center gap-1.5"><span aria-hidden="true"
                                 class="h-3 w-3 rounded border border-amber-300 bg-amber-100"></span> Unit lain (hanya
                             lihat)</span>
-                    </p>
-                @endif
+                    @endif
+                    <span class="inline-flex items-center gap-1.5"><span aria-hidden="true"
+                            class="h-3 w-3 rounded border-2 border-dashed border-primary-800 bg-white"></span> Jadwal
+                        khusus</span>
+                </p>
             </div>
 
             @if ($mode === 'kelas' && !$dipilih->is_active)
@@ -128,7 +183,7 @@
 
             <p class="sr-only">
                 Tampilan ini berupa tabel visual per hari. Daftar lengkap yang mudah dibaca pembaca layar tersedia di
-                tab Daftar.
+                tab Daftar dan tab Jadwal khusus.
             </p>
 
             <x-card flush class="overflow-hidden">
@@ -138,7 +193,17 @@
                             style="grid-template-columns: 56px repeat(6, minmax(0, 1fr));">
                             <div class="sticky left-0 z-10 bg-primary-50 px-2 py-3"></div>
                             @foreach ($hariList as $h)
-                                <div class="border-l border-line px-2 py-3 text-center">{{ $h->label() }}</div>
+                                @php
+                                    $tgl = $tanggalHari[$h->value];
+                                    $kolomHariIni = $tgl->toDateString() === $hariIni;
+                                @endphp
+                                <div @if ($kolomHariIni) aria-current="date" @endif
+                                    class="border-l border-line px-2 py-2 text-center {{ $kolomHariIni ? 'bg-primary-100 text-primary-900' : '' }}">
+                                    <p>{{ $h->label() }}</p>
+                                    <p class="text-xs font-normal">
+                                        {{ $tgl->translatedFormat('d M') }}{{ $kolomHariIni ? ' (hari ini)' : '' }}
+                                    </p>
+                                </div>
                             @endforeach
                         </div>
 
@@ -155,7 +220,9 @@
                             </div>
 
                             @foreach ($hariList as $h)
-                                <div role="list" aria-label="Jadwal hari {{ $h->label() }}"
+                                @php $tgl = $tanggalHari[$h->value]; @endphp
+                                <div role="list"
+                                    aria-label="Jadwal hari {{ $h->label() }}, {{ $tgl->translatedFormat('d M Y') }}"
                                     class="relative border-l border-line" style="height: {{ $grid['tinggi'] }}px;">
                                     @foreach ($grid['jam'] as $j)
                                         <div aria-hidden="true" class="absolute inset-x-0 border-t border-line"
@@ -164,6 +231,7 @@
 
                                     @foreach ($grid['hari'][$h->value] as $e)
                                         @php
+                                            $khusus = $e->tipe === 'khusus';
                                             $top = ($e->mulai - $grid['awal']) * $px;
                                             $tinggi = max(($e->selesai - $e->mulai) * $px, 34);
                                             $kiri = ($e->lajur / $e->jumlah_lajur) * 100;
@@ -173,10 +241,16 @@
                                                 ? 'border-primary-500 bg-primary-100 text-primary-900'
                                                 : 'border-amber-300 bg-amber-100 text-amber-900';
                                             $warna2 = $sendiri ? 'text-primary-800' : 'text-amber-800';
-                                            $link =
-                                                !$readOnly && $e->ta_aktif && $sendiri
-                                                    ? route('jadwal.edit', $e->id)
-                                                    : null;
+                                            $bolehKlik =
+                                                !$readOnly &&
+                                                $e->ta_aktif &&
+                                                $sendiri &&
+                                                (!$khusus || $e->tanggal >= $hariIni);
+                                            $link = $bolehKlik
+                                                ? ($khusus
+                                                    ? route('jadwal-khusus.edit', $e->id)
+                                                    : route('jadwal.edit', $e->id))
+                                                : null;
                                             $tag = $link ? 'a' : 'div';
                                             $judul =
                                                 $fmt($e->mulai) .
@@ -191,16 +265,28 @@
                                                 ' | ruang ' .
                                                 $e->ruang .
                                                 ' | ' .
-                                                $e->unit;
+                                                $e->unit .
+                                                ($khusus
+                                                    ? ' | Jadwal khusus' .
+                                                        ($e->pengganti ? ' (pengganti)' : ' (tambahan)') .
+                                                        ': ' .
+                                                        $e->keterangan
+                                                    : '');
                                         @endphp
                                         <div role="listitem" title="{{ $judul }}" class="absolute"
                                             style="top: {{ $top }}px; height: {{ $tinggi - 2 }}px; left: calc({{ $kiri }}% + 2px); width: calc({{ $lebar }}% - 4px);">
                                             <{{ $tag }}
                                                 @if ($link) href="{{ $link }}" @endif
-                                                class="block h-full overflow-hidden rounded-lg border px-1.5 py-1 text-xs leading-tight {{ $warna }} {{ $link ? 'transition-colors hover:brightness-95' : '' }}">
-                                                <p class="font-semibold">{{ $fmt($e->mulai) }}-{{ $fmt($e->selesai) }}
+                                                class="block h-full overflow-hidden rounded-lg px-1.5 py-1 text-xs leading-tight {{ $khusus ? 'border-2 border-dashed' : 'border' }} {{ $warna }} {{ $link ? 'transition-colors hover:brightness-95' : '' }}">
+                                                <p class="font-semibold">
+                                                    {{ $fmt($e->mulai) }}-{{ $fmt($e->selesai) }}@if ($khusus)
+                                                        &middot; Khusus
+                                                    @endif
                                                 </p>
                                                 <p class="truncate font-medium">{{ $e->mapel }}</p>
+                                                @if ($khusus)
+                                                    <p class="truncate {{ $warna2 }}">{{ $e->keterangan }}</p>
+                                                @endif
                                                 @if ($mode === 'kelas')
                                                     <p class="truncate {{ $warna2 }}">{{ $e->guru }}</p>
                                                     <p class="truncate {{ $warna2 }}">{{ $e->ruang }}</p>
@@ -222,19 +308,20 @@
             @if ($kosong)
                 <p class="mt-3 text-sm text-ink-soft">
                     @if ($mode === 'kelas')
-                        Belum ada jadwal untuk kelas ini.
+                        Belum ada sesi untuk kelas ini pada minggu ini.
                     @else
-                        Belum ada jadwal untuk guru ini di tahun ajaran aktif.
+                        Belum ada sesi untuk guru ini pada minggu ini.
                     @endif
                 </p>
             @endif
 
-            @if ($mode === 'guru')
-                <p class="mt-3 text-xs text-ink-soft">
-                    Menampilkan seluruh sesi guru di tahun ajaran aktif tiap unit, termasuk unit lain. Slot unit lain
-                    hanya bisa dilihat dan diubah oleh Admin Unit yang bersangkutan.
-                </p>
-            @endif
+            <p class="mt-3 text-xs text-ink-soft">
+                Sesi yang digantikan jadwal khusus tidak ditampilkan pada tanggalnya. Jadwal khusus yang tanggalnya
+                sudah lewat hanya bisa dilihat.
+                @if ($mode === 'guru')
+                    Slot unit lain hanya bisa dilihat dan diubah oleh Admin Unit yang bersangkutan.
+                @endif
+            </p>
         @endif
     @endif
 </x-app-layout>

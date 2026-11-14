@@ -41,7 +41,7 @@
                 <div>
                     <h2 id="judul-konflik" class="text-lg font-bold text-ink">Jadwal bentrok, belum bisa disimpan</h2>
                     <p id="isi-konflik" class="mt-1 text-sm text-ink-soft">
-                        Selesaikan konflik di bawah ini (ubah jam, hari, atau ruang), lalu simpan lagi.
+                        Selesaikan konflik di bawah ini (ubah jam, hari, tanggal, atau ruang), lalu simpan lagi.
                     </p>
                 </div>
             </div>
@@ -58,13 +58,25 @@
                                 @foreach ($grup[$jenis] as $k)
                                     <li class="px-4 py-3">
                                         <p class="font-medium text-ink">
-                                            {{ \App\Enums\Hari::from($k['hari'])->label() }},
+                                            @if ($k['tanggal'])
+                                                {{ \App\Enums\Hari::from($k['hari'])->label() }},
+                                                {{ \Carbon\Carbon::parse($k['tanggal'])->translatedFormat('d M Y') }},
+                                            @else
+                                                {{ \App\Enums\Hari::from($k['hari'])->label() }} (tiap minggu),
+                                            @endif
                                             {{ $jam($k['jam_mulai']) }} - {{ $jam($k['jam_selesai']) }}
+                                            @if ($k['sumber'] === 'khusus')
+                                                <x-badge variant="info" class="ml-1">Jadwal khusus</x-badge>
+                                            @endif
                                         </p>
                                         <p class="text-ink-soft">{{ $k['mapel'] }} &middot; kelas {{ $k['kelas'] }}
                                             &middot; {{ $k['guru'] }}</p>
-                                        <p class="text-xs text-ink-soft">Unit {{ $k['unit'] }} &middot; ruang
-                                            {{ $k['ruang'] }}</p>
+                                        <p class="text-xs text-ink-soft">
+                                            Unit {{ $k['unit'] }} &middot; ruang {{ $k['ruang'] }}
+                                            @if ($k['keterangan'])
+                                                &middot; {{ $k['keterangan'] }}
+                                            @endif
+                                        </p>
                                     </li>
                                 @endforeach
                             </ul>
