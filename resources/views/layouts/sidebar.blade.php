@@ -26,7 +26,18 @@
                 null,
                 [
                     ['Dashboard', 'home', 'dashboard'],
-                    ['Jadwal', 'calendar-days', 'jadwal.index', 'jadwal.*'],
+                    [
+                        'Jadwal',
+                        'calendar-days',
+                        null,
+                        null,
+                        [
+                            ['Daftar', 'jadwal.index', ['jadwal.index', 'jadwal.create', 'jadwal.edit']],
+                            ['Tabel Mingguan', 'jadwal.tabel', ['jadwal.tabel']],
+                            ['Jadwal Khusus', 'jadwal-khusus.index', ['jadwal-khusus.*']],
+                            ['Periode', 'periode.index', ['periode.*']],
+                        ],
+                    ],
                     ['Absensi', 'clipboard-document-check', null],
                     ['Riwayat Jurnal', 'document-text', null],
                     ['Laporan', 'chart-bar', null],
@@ -91,9 +102,23 @@
                     [$label, $icon] = $item;
                     $routeName = $item[2] ?? null;
                     $pattern = $item[3] ?? $routeName;
+                    $anak = $item[4] ?? null;
                 @endphp
-                <x-sidebar-link :href="$routeName ? route($routeName) : null" :icon="$icon"
-                    :active="(bool) ($pattern && request()->routeIs($pattern))">{{ $label }}</x-sidebar-link>
+
+                @if ($anak)
+                    <x-sidebar-group :label="$label" :icon="$icon" :items="collect($anak)
+                        ->map(
+                            fn($c) => [
+                                'label' => $c[0],
+                                'url' => route($c[1]),
+                                'aktif' => request()->routeIs(...$c[2]),
+                            ],
+                        )
+                        ->all()" />
+                @else
+                    <x-sidebar-link :href="$routeName ? route($routeName) : null" :icon="$icon"
+                        :active="(bool) ($pattern && request()->routeIs($pattern))">{{ $label }}</x-sidebar-link>
+                @endif
             @endforeach
         @endforeach
 

@@ -6,7 +6,7 @@
 @endphp
 
 <x-app-layout>
-    <x-slot name="header">Jadwal</x-slot>
+    <x-slot name="header">Periode</x-slot>
 
     <x-slot name="actions">
         @if ($ta && !$readOnly)

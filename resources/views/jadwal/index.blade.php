@@ -6,7 +6,7 @@
 @endphp
 
 <x-app-layout>
-    <x-slot name="header">Jadwal</x-slot>
+    <x-slot name="header">Daftar Jadwal</x-slot>
 
     <x-slot name="actions">
         @if ($bolehUbah)
