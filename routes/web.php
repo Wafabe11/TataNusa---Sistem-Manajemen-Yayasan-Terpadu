@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\PenugasanMengajarController;
 use App\Http\Controllers\JadwalController;
 use App\Http\Controllers\JadwalKhususController;
+use App\Http\Controllers\PeriodeController;
 
 // {admin} hanya cocok dengan akun Admin Unit. Id akun lain menghasilkan 404.
 Route::bind('admin', fn (string $value) => User::where('role', User::ROLE_ADMIN_UNIT)->findOrFail($value));
@@ -125,6 +126,11 @@ Route::middleware(['auth', EnsureAccountIsActive::class])->group(function () {
             Route::resource('jadwal-khusus', JadwalKhususController::class)
                 ->parameters(['jadwal-khusus' => 'khusus'])
                 ->except(['show']);
+            Route::resource('periode', PeriodeController::class)
+                ->parameters(['periode' => 'periode'])
+                ->except(['show', 'destroy']);
+            Route::patch('periode/{periode}/batalkan', [PeriodeController::class, 'batalkan'])
+                ->name('periode.batalkan');
         });
     });
 });

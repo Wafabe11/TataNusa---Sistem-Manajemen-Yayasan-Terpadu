@@ -11,6 +11,7 @@ use Carbon\Carbon;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use App\Support\JadwalQuery;
 
 class JadwalKhususRequest extends FormRequest
 {
@@ -131,6 +132,13 @@ class JadwalKhususRequest extends FormRequest
                     }
 
                     $tanggal = (string) $this->input('tanggal');
+
+                    $periode = JadwalQuery::periodeMenghentikan((int) $this->user()->unit_id, (int) $p->kelas_id, $tanggal);
+
+                    if ($periode) {
+                        $fail("Pada tanggal ini jadwal reguler kelas dihentikan oleh periode {$periode->nama}, jadi tidak ada sesi reguler yang bisa digantikan. Kosongkan pilihan ini.");
+                        return;
+                    }
 
                     if (JadwalKonflik::hariDariTanggal($tanggal) !== $j->hari->value) {
                         $fail('Hari sesi reguler tidak cocok dengan tanggal yang dipilih.');

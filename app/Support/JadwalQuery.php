@@ -38,4 +38,50 @@ class JadwalQuery
 
         return $aktifSaja ? $q->where('ta.is_active', true) : $q;
     }
+
+    /**
+     * Menyingkirkan sesi reguler yang tidak berlaku pada $tanggal karena unit dan kelasnya
+     * sedang dalam periode penghentian jadwal reguler. Kebijakan dibaca dari unit asal sesi.
+     * Butuh alias k dan p dari reguler().
+     */
+    public static function tanpaPeriode(Builder $q, string $tanggal): Builder
+    {
+        return $q->whereNotExists(function ($sub) use ($tanggal) {
+            $sub->selectRaw('1')
+                ->from('periode as pr')
+                ->whereColumn('pr.unit_id', 'k.unit_id')
+                ->whereNull('pr.dibatalkan_pada')
+                ->where('pr.tanggal_mulai', '<=', $tanggal)
+                ->where('pr.tanggal_selesai', '>=', $tanggal)
+                ->where(function ($w) {
+                    $w->where('pr.seluruh_unit', true)
+                        ->orWhereExists(function ($x) {
+                            $x->selectRaw('1')
+                                ->from('periode_kelas as pk')
+                                ->whereColumn('pk.periode_id', 'pr.id')
+                                ->whereColumn('pk.kelas_id', 'p.kelas_id');
+                        });
+                });
+        });
+    }
+
+    /** Periode (belum dibatalkan) yang menghentikan jadwal reguler kelas itu pada tanggal tertentu, atau null. */
+    public static function periodeMenghentikan(int $unitId, int $kelasId, string $tanggal): ?object
+    {
+        return DB::table('periode as pr')
+            ->where('pr.unit_id', $unitId)
+            ->whereNull('pr.dibatalkan_pada')
+            ->where('pr.tanggal_mulai', '<=', $tanggal)
+            ->where('pr.tanggal_selesai', '>=', $tanggal)
+            ->where(function ($w) use ($kelasId) {
+                $w->where('pr.seluruh_unit', true)
+                    ->orWhereExists(function ($x) use ($kelasId) {
+                        $x->selectRaw('1')
+                            ->from('periode_kelas as pk')
+                            ->whereColumn('pk.periode_id', 'pr.id')
+                            ->where('pk.kelas_id', $kelasId);
+                    });
+            })
+            ->first(['pr.id', 'pr.nama']);
+    }
 }

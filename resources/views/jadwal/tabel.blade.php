@@ -5,6 +5,15 @@
     $hariIni = \Carbon\Carbon::today()->toDateString();
     $tambahOk = $mode === 'kelas' && $kelas && $dipilih?->is_active && !$readOnly;
     $sabtu = $senin->copy()->addDays(5);
+    $periodeTampil = collect($periode ?? [])
+        ->filter(
+            fn($pr) => $mode === 'guru'
+                ? true
+                : $kelas &&
+                    (int) $pr->unit_id === (int) $unitId &&
+                    ($pr->seluruh_unit || in_array((int) $kelas->id, $pr->kelas_ids, true)),
+        )
+        ->values();
     $mingguIni = \Carbon\Carbon::today()->startOfWeek(\Carbon\Carbon::MONDAY);
 
     $tanggalHari = [];
@@ -178,6 +187,17 @@
             </div>
 
             @if ($mode === 'kelas' && !$dipilih->is_active)
+                @foreach ($periodeTampil as $pr)
+                    <x-alert variant="info" class="mb-3">
+                        <strong>{{ $pr->nama }}</strong>
+                        ({{ $pr->unit }},
+                        {{ \Carbon\Carbon::parse($pr->tanggal_mulai)->translatedFormat('d M Y') }}
+                        sampai {{ \Carbon\Carbon::parse($pr->tanggal_selesai)->translatedFormat('d M Y') }})
+                        :
+                        jadwal reguler dihentikan{{ $pr->seluruh_unit ? '' : ' untuk kelas tertentu' }}.
+                        Pada tanggal itu hanya jadwal khusus yang berlaku.
+                    </x-alert>
+                @endforeach
                 <x-alert class="mb-3">Tahun ajaran ini berstatus arsip, jadi jadwalnya hanya bisa dilihat.</x-alert>
             @endif
 
@@ -203,6 +223,19 @@
                                     <p class="text-xs font-normal">
                                         {{ $tgl->translatedFormat('d M') }}{{ $kolomHariIni ? ' (hari ini)' : '' }}
                                     </p>
+                                    @php
+                                        $prHari =
+                                            $mode === 'kelas'
+                                                ? $periodeTampil->first(
+                                                    fn($x) => $tgl->toDateString() >= $x->tanggal_mulai &&
+                                                        $tgl->toDateString() <= $x->tanggal_selesai,
+                                                )
+                                                : null;
+                                    @endphp
+                                    @if ($prHari)
+                                        <p class="truncate text-xs font-normal" title="{{ $prHari->nama }}">
+                                            {{ $prHari->nama }}</p>
+                                    @endif
                                 </div>
                             @endforeach
                         </div>

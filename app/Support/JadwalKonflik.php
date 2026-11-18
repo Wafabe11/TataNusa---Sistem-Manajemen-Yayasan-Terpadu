@@ -4,6 +4,7 @@ namespace App\Support;
 
 use Carbon\Carbon;
 use Closure;
+use Illuminate\Support\Facades\DB;
 
 class JadwalKonflik
 {
@@ -23,7 +24,8 @@ class JadwalKonflik
 
     /**
      * Konflik untuk sesi REGULER (berlaku tiap minggu). Selain sesi reguler lain, diperiksa juga
-     * jadwal khusus mendatang pada hari yang sama, kecuali yang menggantikan sesi ini sendiri.
+     * jadwal khusus mendatang pada hari yang sama, kecuali yang menggantikan sesi ini sendiri dan
+     * yang jatuh pada tanggal ketika sesi ini sendiri dihentikan oleh periode.
      *
      * @return array<int, array<string, mixed>>
      */
@@ -36,6 +38,8 @@ class JadwalKonflik
         string $selesai,
         ?int $abaikanId = null,
     ): array {
+        $unitReguler = DB::table('kelas')->where('id', $kelasId)->value('unit_id');
+
         $reguler = fn () => JadwalQuery::reguler()
             ->where('jadwal.hari', $hari)
             ->where('jadwal.jam_mulai', '<', $selesai)
@@ -49,14 +53,31 @@ class JadwalKonflik
             ->where('jadwal_khusus.jam_selesai', '>', $mulai)
             ->when($abaikanId, fn ($q) => $q->where(fn ($w) => $w
                 ->whereNull('jadwal_khusus.jadwal_reguler_id')
-                ->orWhere('jadwal_khusus.jadwal_reguler_id', '!=', $abaikanId)));
+                ->orWhere('jadwal_khusus.jadwal_reguler_id', '!=', $abaikanId)))
+            ->whereNotExists(function ($sub) use ($unitReguler, $kelasId) {
+                $sub->selectRaw('1')
+                    ->from('periode as pr')
+                    ->where('pr.unit_id', $unitReguler)
+                    ->whereNull('pr.dibatalkan_pada')
+                    ->whereColumn('pr.tanggal_mulai', '<=', 'jadwal_khusus.tanggal')
+                    ->whereColumn('pr.tanggal_selesai', '>=', 'jadwal_khusus.tanggal')
+                    ->where(function ($w) use ($kelasId) {
+                        $w->where('pr.seluruh_unit', true)
+                            ->orWhereExists(function ($x) use ($kelasId) {
+                                $x->selectRaw('1')
+                                    ->from('periode_kelas as pk')
+                                    ->whereColumn('pk.periode_id', 'pr.id')
+                                    ->where('pk.kelas_id', $kelasId);
+                            });
+                    });
+            });
 
         return self::kumpulkan($guruId, $ruangId, $kelasId, $reguler, $khusus);
     }
 
     /**
      * Konflik untuk jadwal KHUSUS pada satu tanggal. Dibandingkan dengan sesi yang berlaku pada tanggal itu:
-     * sesi reguler yang tidak digantikan, dan jadwal khusus lain.
+     * sesi reguler yang tidak digantikan dan tidak dihentikan periode di unit asalnya, serta jadwal khusus lain.
      *
      * @param  int|null  $abaikanKhususId  jadwal khusus yang sedang diubah
      * @param  int|null  $gantiJadwalId  sesi reguler yang akan digantikan (tidak dihitung)
@@ -78,20 +99,24 @@ class JadwalKonflik
             return [];
         }
 
-        $reguler = fn () => JadwalQuery::reguler()
-            ->where('ta.tanggal_mulai', '<=', $tanggal)
-            ->where('ta.tanggal_selesai', '>=', $tanggal)
-            ->where('jadwal.hari', $hari)
-            ->where('jadwal.jam_mulai', '<', $selesai)
-            ->where('jadwal.jam_selesai', '>', $mulai)
-            ->when($gantiJadwalId, fn ($q) => $q->where('jadwal.id', '!=', $gantiJadwalId))
-            ->whereNotExists(function ($q) use ($tanggal) {
-                $q->selectRaw('1')
-                    ->from('jadwal_khusus as jk')
-                    ->whereColumn('jk.jadwal_reguler_id', 'jadwal.id')
-                    ->where('jk.tanggal', $tanggal)
-                    ->whereNull('jk.deleted_at');
-            });
+        $reguler = function () use ($tanggal, $hari, $mulai, $selesai, $gantiJadwalId) {
+            $q = JadwalQuery::reguler()
+                ->where('ta.tanggal_mulai', '<=', $tanggal)
+                ->where('ta.tanggal_selesai', '>=', $tanggal)
+                ->where('jadwal.hari', $hari)
+                ->where('jadwal.jam_mulai', '<', $selesai)
+                ->where('jadwal.jam_selesai', '>', $mulai)
+                ->when($gantiJadwalId, fn ($w) => $w->where('jadwal.id', '!=', $gantiJadwalId))
+                ->whereNotExists(function ($sub) use ($tanggal) {
+                    $sub->selectRaw('1')
+                        ->from('jadwal_khusus as jk')
+                        ->whereColumn('jk.jadwal_reguler_id', 'jadwal.id')
+                        ->where('jk.tanggal', $tanggal)
+                        ->whereNull('jk.deleted_at');
+                });
+
+            return JadwalQuery::tanpaPeriode($q, $tanggal);
+        };
 
         $khusus = fn () => JadwalQuery::khusus()
             ->where('jadwal_khusus.tanggal', $tanggal)

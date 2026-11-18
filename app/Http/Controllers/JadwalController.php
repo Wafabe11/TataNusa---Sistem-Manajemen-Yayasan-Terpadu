@@ -121,11 +121,16 @@ class JadwalController extends Controller
         $guru = $guruList->firstWhere('id', (int) $request->query('guru')) ?? $guruList->first();
 
         $events = collect();
+        $periode = collect();
 
         if ($mode === 'kelas' && $dipilih && $kelas) {
-            $events = JadwalPekan::untukKelas($dipilih->id, $kelas->id, $senin);
+            $hasil = JadwalPekan::untukKelas($unitId, $dipilih->id, $kelas->id, $senin);
+            $events = $hasil['events'];
+            $periode = $hasil['periode'];
         } elseif ($mode === 'guru' && $guru) {
-            $events = JadwalPekan::untukGuru($guru->id, $senin);
+            $hasil = JadwalPekan::untukGuru($guru->id, $senin);
+            $events = $hasil['events'];
+            $periode = $hasil['periode'];
         }
 
         return view('jadwal.tabel', [
@@ -137,6 +142,7 @@ class JadwalController extends Controller
             'guruList' => $guruList,
             'guru' => $guru,
             'senin' => $senin,
+            'periode' => $periode,
             'grid' => JadwalGrid::susun($events),
             'hariList' => Hari::cases(),
             'unitId' => $unitId,
