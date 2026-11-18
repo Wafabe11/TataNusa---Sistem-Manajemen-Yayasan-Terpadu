@@ -16,8 +16,6 @@
         @endif
     </x-slot>
 
-    @include('jadwal._tab', ['aktif' => 'daftar'])
-
     <x-flash />
 
     @if ($tahunAjarans->isEmpty())

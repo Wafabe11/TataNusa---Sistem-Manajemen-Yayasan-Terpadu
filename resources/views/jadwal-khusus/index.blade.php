@@ -16,8 +16,6 @@
         @endif
     </x-slot>
 
-    @include('jadwal._tab', ['aktif' => 'khusus'])
-
     <x-flash />
 
     @unless ($ta)

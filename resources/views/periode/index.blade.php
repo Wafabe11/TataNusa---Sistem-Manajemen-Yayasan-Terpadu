@@ -16,8 +16,6 @@
         @endif
     </x-slot>
 
-    @include('jadwal._tab', ['aktif' => 'periode'])
-
     <x-flash />
 
     <x-alert variant="info" class="mb-4">
