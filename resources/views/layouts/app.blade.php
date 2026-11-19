@@ -28,7 +28,8 @@
         @include('layouts.sidebar')
 
         <div class="flex min-w-0 flex-1 flex-col">
-            <header class="flex items-center justify-between gap-3 border-b border-line bg-white px-4 py-2.5 lg:px-8">
+            <header
+                class="flex items-center justify-between gap-3 border-b border-line bg-white px-4 py-2.5 lg:px-8 view-transition-name:topbar">
                 <button type="button" @click="open = true" aria-label="Buka menu"
                     class="-ml-2 inline-flex h-11 w-11 items-center justify-center rounded-xl text-ink-soft transition-colors hover:bg-primary-50 lg:hidden">
                     <x-heroicon-o-bars-3 class="h-6 w-6" />

@@ -72,7 +72,7 @@
 @endphp
 
 <aside :class="open ? 'translate-x-0 visible' : '-translate-x-full invisible'"
-    class="fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-line bg-white transition-transform lg:visible lg:static lg:translate-x-0">
+    class="fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-line bg-white transition-transform lg:visible lg:static lg:translate-x-0 view-transition-name:sidebar">
 
     <div class="flex items-center justify-between gap-3 px-5 py-5">
         <div class="flex items-center gap-3">
