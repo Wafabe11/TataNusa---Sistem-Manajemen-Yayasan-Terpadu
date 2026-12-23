@@ -20,6 +20,7 @@ use App\Http\Controllers\PenugasanMengajarController;
 use App\Http\Controllers\JadwalController;
 use App\Http\Controllers\JadwalKhususController;
 use App\Http\Controllers\PeriodeController;
+use App\Http\Controllers\JadwalSayaController;
 
 // {admin} hanya cocok dengan akun Admin Unit. Id akun lain menghasilkan 404.
 Route::bind('admin', fn (string $value) => User::where('role', User::ROLE_ADMIN_UNIT)->findOrFail($value));
@@ -64,6 +65,12 @@ Route::middleware(['auth', EnsureAccountIsActive::class])->group(function () {
             Route::post('admin-unit/{admin}/reset-password', [AdminUnitController::class, 'resetPassword'])
                 ->name('admin-unit.reset');
         });
+
+        //Khusus Guru
+        Route::middleware(EnsureRole::class . ':GURU')->group(function () {
+            Route::get('jadwal-saya', [JadwalSayaController::class, 'index'])->name('jadwal-saya.index');
+        });
+
 
         // Khusus Admin Unit (mode hanya lihat otomatis berlaku jika unitnya nonaktif)
         Route::middleware([EnsureRole::class . ':ADMIN_UNIT', EnsureUnitWritable::class])->group(function () {

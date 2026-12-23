@@ -61,7 +61,7 @@
                 null,
                 [
                     ['Dashboard', 'home', 'dashboard'],
-                    ['Jadwal Saya', 'calendar-days', null],
+                    ['Jadwal Saya', 'calendar-days', 'jadwal-saya.index', 'jadwal-saya.*'],
                     ['Absensi', 'clipboard-document-check', null],
                     ['Jurnal', 'document-text', null],
                 ],
