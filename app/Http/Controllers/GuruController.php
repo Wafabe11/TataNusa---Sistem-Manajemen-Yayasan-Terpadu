@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\GuruRequest;
 use App\Models\Guru;
 use App\Models\GuruUnit;
+use App\Models\PermintaanPenautan;
 use App\Models\User;
 use App\Support\TemporaryPassword;
 use Illuminate\Database\QueryException;
@@ -33,9 +34,19 @@ class GuruController extends Controller
             ->with('guru.user')
             ->get();
 
+                // Guru yang tertaut ke lebih dari satu unit: identitas dan password hanya dikelola Super Admin (F1.18)
+        $lintasIds = GuruUnit::whereIn('guru_id', $assignments->pluck('guru_id'))
+            ->groupBy('guru_id')
+            ->havingRaw('COUNT(*) > 1')
+            ->pluck('guru_id')
+            ->all();
+
         return view('guru.index', [
             'assignments' => $assignments,
             'unit' => auth()->user()->unit,
+            'lintasIds' => $lintasIds,
+            'menunggu' => PermintaanPenautan::where('unit_id', $unitId)
+                ->where('status', PermintaanPenautan::MENUNGGU)->count(),
         ]);
     }
 
@@ -90,12 +101,15 @@ class GuruController extends Controller
     public function edit(Guru $guru): View
     {
         $this->assignment($guru);
+        $this->abortJikaLintasUnit($guru);
 
         return view('guru.edit', ['guru' => $guru->load('user')]);
     }
 
-    public function update(GuruRequest $request, Guru $guru): RedirectResponse
+        public function update(GuruRequest $request, Guru $guru): RedirectResponse
     {
+        $this->abortJikaLintasUnit($guru);
+
         DB::transaction(function () use ($request, $guru) {
             $guru->update($request->safe()->only(['nip_nidn', 'nama_lengkap', 'email', 'no_telepon']));
 
@@ -126,9 +140,10 @@ class GuruController extends Controller
             ->with('status', "{$guru->nama_lengkap} {$aksi} di unit ini.");
     }
 
-    public function resetPassword(Guru $guru): RedirectResponse
+        public function resetPassword(Guru $guru): RedirectResponse
     {
         $this->assignment($guru);
+        $this->abortJikaLintasUnit($guru);
 
         $akun = $guru->user;
         abort_if(! $akun, 404);
@@ -202,5 +217,15 @@ class GuruController extends Controller
         return GuruUnit::where('guru_id', $guru->id)
             ->where('unit_id', $this->unitId())
             ->first() ?? abort(403);
+    }
+    
+    /** Guru lintas unit: identitas dan password hanya dikelola Super Admin (F1.18). */
+    private function abortJikaLintasUnit(Guru $guru): void
+    {
+        abort_if(
+            $guru->assignments()->count() > 1,
+            403,
+            'Guru ini terdaftar di lebih dari satu unit. Perubahan identitas dan reset password dilakukan administrator yayasan.',
+        );
     }
 }

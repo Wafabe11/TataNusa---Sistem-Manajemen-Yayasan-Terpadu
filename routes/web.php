@@ -22,6 +22,9 @@ use App\Http\Controllers\JadwalKhususController;
 use App\Http\Controllers\PeriodeController;
 use App\Http\Controllers\JadwalSayaController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\GuruYayasanController;
+use App\Http\Controllers\PenautanGuruController;
+use App\Http\Controllers\PermintaanPenautanController;
 
 // {admin} hanya cocok dengan akun Admin Unit. Id akun lain menghasilkan 404.
 Route::bind('admin', fn (string $value) => User::where('role', User::ROLE_ADMIN_UNIT)->findOrFail($value));
@@ -57,6 +60,26 @@ Route::middleware(['auth', EnsureAccountIsActive::class])->group(function () {
                 ->name('admin-unit.toggle');
             Route::post('admin-unit/{admin}/reset-password', [AdminUnitController::class, 'resetPassword'])
                 ->name('admin-unit.reset');
+            
+            Route::get('guru-yayasan', [GuruYayasanController::class, 'index'])
+                ->name('guru-yayasan.index');
+            Route::get('guru-yayasan/{guru}/ubah', [GuruYayasanController::class, 'edit'])
+                ->whereNumber('guru')->name('guru-yayasan.edit');
+            Route::put('guru-yayasan/{guru}', [GuruYayasanController::class, 'update'])
+                ->whereNumber('guru')->name('guru-yayasan.update');
+            Route::post('guru-yayasan/{guru}/reset-password', [GuruYayasanController::class, 'resetPassword'])
+                ->whereNumber('guru')->name('guru-yayasan.reset');
+            Route::post('guru-yayasan/{guru}/tautkan', [GuruYayasanController::class, 'tautkan'])
+                ->whereNumber('guru')->name('guru-yayasan.tautkan');
+
+            Route::get('permintaan-penautan', [PermintaanPenautanController::class, 'index'])
+                ->name('permintaan-penautan.index');
+            Route::get('permintaan-penautan/{permintaan}', [PermintaanPenautanController::class, 'show'])
+                ->whereNumber('permintaan')->name('permintaan-penautan.show');
+            Route::post('permintaan-penautan/{permintaan}/setujui', [PermintaanPenautanController::class, 'setujui'])
+                ->whereNumber('permintaan')->name('permintaan-penautan.setujui');
+            Route::post('permintaan-penautan/{permintaan}/tolak', [PermintaanPenautanController::class, 'tolak'])
+                ->whereNumber('permintaan')->name('permintaan-penautan.tolak');
         });
 
         //Khusus Guru
@@ -131,6 +154,15 @@ Route::middleware(['auth', EnsureAccountIsActive::class])->group(function () {
                 ->except(['show', 'destroy']);
             Route::patch('periode/{periode}/batalkan', [PeriodeController::class, 'batalkan'])
                 ->name('periode.batalkan');
+            
+            Route::get('penautan-guru', [PenautanGuruController::class, 'index'])
+                ->name('penautan-guru.index');
+            Route::get('penautan-guru/create', [PenautanGuruController::class, 'create'])
+                ->name('penautan-guru.create');
+            Route::post('penautan-guru', [PenautanGuruController::class, 'store'])
+                ->name('penautan-guru.store');
+            Route::patch('penautan-guru/{permintaan}/batalkan', [PenautanGuruController::class, 'batalkan'])
+                ->whereNumber('permintaan')->name('penautan-guru.batalkan');
         });
     });
 });

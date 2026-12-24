@@ -1,6 +1,10 @@
 @php
     $user = auth()->user();
 
+    // Jumlah permintaan penautan guru yang menunggu keputusan (hanya untuk Super Admin)
+    $menunggu =
+        $user->role === 'SUPER_ADMIN' ? \App\Models\PermintaanPenautan::where('status', 'MENUNGGU')->count() : 0;
+
     $roleLabel =
         [
             'SUPER_ADMIN' => 'Super Admin',
@@ -17,6 +21,13 @@
                     ['Dashboard', 'home', 'dashboard'],
                     ['Unit Pendidikan', 'building-office-2', 'unit-pendidikan.index', 'unit-pendidikan.*'],
                     ['Akun Admin Unit', 'key', 'admin-unit.index', 'admin-unit.*'],
+                    ['Guru', 'user', 'guru-yayasan.index', 'guru-yayasan.*'],
+                    [
+                        'Permintaan Penautan' . ($menunggu > 0 ? " ({$menunggu})" : ''),
+                        'link',
+                        'permintaan-penautan.index',
+                        'permintaan-penautan.*',
+                    ],
                 ],
             ],
             ['Pengawasan', [['Audit Absensi', 'shield-check', null], ['Laporan', 'chart-bar', null]]],
