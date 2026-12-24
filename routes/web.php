@@ -21,6 +21,7 @@ use App\Http\Controllers\JadwalController;
 use App\Http\Controllers\JadwalKhususController;
 use App\Http\Controllers\PeriodeController;
 use App\Http\Controllers\JadwalSayaController;
+use App\Http\Controllers\DashboardController;
 
 // {admin} hanya cocok dengan akun Admin Unit. Id akun lain menghasilkan 404.
 Route::bind('admin', fn (string $value) => User::where('role', User::ROLE_ADMIN_UNIT)->findOrFail($value));
@@ -36,15 +37,7 @@ Route::middleware(['auth', EnsureAccountIsActive::class])->group(function () {
     // Semua halaman di bawah ini baru bisa dibuka setelah password diganti
     Route::middleware(EnsurePasswordChanged::class)->group(function () {
 
-        Route::get('/dashboard', function () {
-            $view = match (auth()->user()->role) {
-                'SUPER_ADMIN' => 'dashboard.super-admin',
-                'ADMIN_UNIT' => 'dashboard.admin-unit',
-                default => 'dashboard.guru',
-            };
-
-            return view($view);
-        })->name('dashboard');
+        Route::get('/dashboard', DashboardController::class)->name('dashboard');
 
         Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
         Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password');

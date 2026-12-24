@@ -1,17 +1,31 @@
 <?php
 
-namespace App\View\Composers;
+namespace App\Http\Controllers;
 
 use App\Enums\Hari;
+use App\Models\User;
 use App\Support\JadwalGuru;
 use Carbon\Carbon;
 use Illuminate\View\View;
 
-class GuruDashboardComposer
+class DashboardController extends Controller
 {
-    public function compose(View $view): void
+    /** Halaman pertama setelah login. Tampilannya dipilih menurut role (F7.4). */
+    public function __invoke(): View
     {
-        $guruId = auth()->user()?->guru_id;
+        $user = auth()->user();
+
+        return match ($user->role) {
+            User::ROLE_SUPER_ADMIN => view('dashboard.super-admin'),
+            User::ROLE_ADMIN_UNIT => view('dashboard.admin-unit'),
+            default => view('dashboard.guru', $this->dataGuru($user)),
+        };
+    }
+
+    /** Data asli dashboard guru: sesi hari ini, ringkasan minggu ini, dan periode yang berjalan. */
+    private function dataGuru(User $user): array
+    {
+        $guruId = $user->guru_id;
         $hariIni = Carbon::today();
         $senin = $hariIni->copy()->startOfWeek(Carbon::MONDAY);
 
@@ -39,7 +53,7 @@ class GuruDashboardComposer
             ];
         }
 
-        $view->with([
+        return [
             'guruTertaut' => (bool) $guruId,
             'hariIniMinggu' => $hariIni->dayOfWeekIso === 7,
             'sesiHariIni' => $perTanggal->get($hariIniStr, collect())->values(),
@@ -47,6 +61,6 @@ class GuruDashboardComposer
             'ringkasanMinggu' => $ringkasan,
             'jumlahMinggu' => $events->count(),
             'menitMinggu' => $events->sum(fn ($e) => JadwalGuru::durasiMenit($e)),
-        ]);
+        ];
     }
 }
