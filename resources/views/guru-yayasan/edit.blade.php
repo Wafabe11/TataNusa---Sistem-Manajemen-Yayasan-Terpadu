@@ -3,6 +3,11 @@
 
     <x-flash />
 
+
+    @if (session('credentials'))
+        @include('admin-unit._credentials', ['c' => session('credentials')])
+    @endif
+
     <a href="{{ route('guru-yayasan.index') }}"
         class="mb-3 inline-flex min-h-[44px] items-center gap-1 text-sm font-medium text-primary-800 hover:underline">
         <x-heroicon-o-arrow-left class="h-4 w-4" /> Kembali ke daftar guru
